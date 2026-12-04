@@ -30,7 +30,7 @@ const adminPendientes: Route[] = [
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', volver: '/administrador/incidencias', volverTexto: 'Volver a Incidencias' },
   })),
-  ...ADMIN_MANTENIMIENTO_ACTIONS.filter((i) => !['/administrador/mantenimiento/programar', '/administrador/mantenimiento/activos', '/administrador/mantenimiento/historial'].includes(i.route)).map((i) => ({
+  ...ADMIN_MANTENIMIENTO_ACTIONS.filter((i) => !['/administrador/mantenimiento/programar', '/administrador/mantenimiento/activos', '/administrador/mantenimiento/historial', '/administrador/mantenimiento/indicadores'].includes(i.route)).map((i) => ({
     path: i.route.replace('/administrador/', ''),
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', menu: 'rail', volver: '/administrador/mantenimiento', volverTexto: 'Volver a Mantenimiento' },
@@ -119,6 +119,15 @@ export const routes: Routes = [
         data: { menu: 'rail', fondo: 'terraza' },
         loadComponent: () =>
           import('./features/administrador/mantenimiento/historial/historial-activo.component').then((m) => m.HistorialActivoComponent),
+      },
+      {
+        path: 'mantenimiento/indicadores',
+        title: 'Indicadores de mantenimiento',
+        data: { fondo: 'terraza' },
+        loadComponent: () =>
+          import('./features/administrador/mantenimiento/indicadores/indicadores-mantenimiento.component').then(
+            (m) => m.IndicadoresMantenimientoComponent
+          ),
       },
       {
         path: 'alertas',
