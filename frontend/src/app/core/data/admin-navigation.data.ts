@@ -27,4 +27,5 @@ export const ADMIN_MANTENIMIENTO_ACTIONS: NavItem[] = [
   { label: 'Historial de activos', icon: 'schedule', route: '/administrador/mantenimiento/historial' },
   { label: 'Proveedores', icon: 'assignment', route: '/administrador/mantenimiento/proveedores' },
   { label: 'Costos', icon: 'account_balance_wallet', route: '/administrador/mantenimiento/costos' },
+  { label: 'Indicadores', icon: 'bar_chart', route: '/administrador/mantenimiento/indicadores' },
 ];
