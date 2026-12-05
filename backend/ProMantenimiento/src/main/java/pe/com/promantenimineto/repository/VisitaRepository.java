@@ -19,6 +19,6 @@ public interface VisitaRepository extends JpaRepository<VisitaEntity, Long> {
     	    WHERE v.autorizadoPor.id = :usuarioId
     	    ORDER BY v.creadoEn DESC
     	    """)
-    	List<VisitaEntity> findByAutorizadoPorId(@Param("visitaId") Long visitaId, @Param("usuarioId") Long usuarioId);
+    	List<VisitaEntity> findByAutorizadoPorId(@Param("usuarioId") Long usuarioId);
 
 }
