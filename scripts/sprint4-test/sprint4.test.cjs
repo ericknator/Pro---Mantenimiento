@@ -11,7 +11,7 @@ const { IndicadoresMantenimientoComponent } = load('features/administrador/mante
 const { IndicadoresMantenimientoService } = load('core/services/indicadores-mantenimiento.service');
 const { errorPeriodo, mesActualLima } = load('shared/filtro-periodo/periodo-consulta');
 const { ConsultaCostosPeriodoComponent, validarRespuestaCostos } = load('shared/costos/consulta-costos-periodo.component');
-const { crearFormularioAutorizacion, erroresAutorizacion, prepararAutorizacion, normalizarFechaHoraCivil } = load('shared/visitas/validacion-autorizacion');
+const { crearFormularioAutorizacion, erroresAutorizacion, prepararAutorizacion, prepararSolicitudAutorizacion, normalizarFechaHoraCivil } = load('shared/visitas/validacion-autorizacion');
 const { EstadoQrVisitaComponent } = load('shared/visitas/estado-qr.component');
 const { ResultadoAccesoComponent } = load('shared/visitas/resultado-acceso.component');
 const { EstadoEventoVisitaComponent, estadoEventoVisita } = load('shared/visitas/estado-evento-visita.component');
@@ -153,14 +153,19 @@ test('PMS-312: un rango inválido no consulta el servicio', async () => {
   await c.consultar({ desde: '2026-12-30', hasta: '2026-12-01' }); assert.equal(llamadas, 0);
 });
 
-const visita = () => ({ nombreVisitante: '  Visitante de prueba  ', documentoVisitante: '', observacion: '',
+const visita = () => ({ nombreVisitante: '  Visitante de prueba  ', documentoVisitante: '  PAS-12345  ', observacion: '',
   unidadId: 4, tipoVisitaId: 1, vigenteDesde: '2026-12-05T08:00', vigenteHasta: '2026-12-05T20:00' });
-test('PMS-322: nombre, unidad, tipo y vigencia obligatorios; documento solo según regla configurada', () => {
+test('PMS-322: documento obligatorio por defecto conforme al servicio de registro', () => {
   assert.deepEqual(erroresAutorizacion(visita()), {});
   const invalidos = { ...visita(), nombreVisitante: '  ', unidadId: null, tipoVisitaId: null, vigenteDesde: '', vigenteHasta: '' };
   assert.deepEqual(Object.keys(erroresAutorizacion(invalidos)).sort(),
     ['nombreVisitante', 'unidadId', 'tipoVisitaId', 'vigenteDesde', 'vigenteHasta'].sort());
-  assert.ok(erroresAutorizacion(visita(), true).documentoVisitante);
+  const sinDocumento = { ...visita(), documentoVisitante: '  ' };
+  assert.ok(erroresAutorizacion(sinDocumento).documentoVisitante);
+  assert.deepEqual(erroresAutorizacion(sinDocumento, false), {});
+  assert.equal(prepararAutorizacion(sinDocumento), null);
+  const form = crearFormularioAutorizacion(); form.setValue(sinDocumento);
+  assert.equal(form.valid, false);
 });
 test('PMS-322: rechaza fin anterior o igual al inicio según CHECK SQL y fechas imposibles', () => {
   for (const fin of ['2026-12-05T07:59', '2026-12-05T08:00', '2026-02-30T20:00', '2026-12-05T24:00']) {
@@ -180,6 +185,22 @@ test('PMS-322: el FormGroup bloquea datos inválidos y prepara cadenas sin espac
   assert.equal(prepararAutorizacion(form.getRawValue()).nombreVisitante, 'Visitante de prueba');
   form.controls.vigenteHasta.setValue(form.controls.vigenteDesde.value);
   assert.equal(form.valid, false); assert.equal(prepararAutorizacion(form.getRawValue()), null);
+});
+
+test('PMS-322: prepara el contrato real con referencias anidadas y sin campos asignados por servidor', () => {
+  const entrada = { ...visita(), observacion: '  Entrega  ', id: 999,
+    autorizadoPor: { id: 999 }, estadoVisita: { codigo: 'VIGENTE' }, codigoAcceso: 'no-enviar' };
+  assert.deepEqual(prepararSolicitudAutorizacion(entrada), {
+    nombreVisitante: 'Visitante de prueba', documentoVisitante: 'PAS-12345', observacion: 'Entrega',
+    unidad: { id: 4 }, tipoVisita: { id: 1 },
+    vigenteDesde: '2026-12-05T08:00:00', vigenteHasta: '2026-12-05T20:00:00',
+  });
+});
+test('PMS-322: no prepara una solicitud con documento vacío, unidad inválida o vigencia invertida', () => {
+  for (const datos of [{ ...visita(), documentoVisitante: '' }, { ...visita(), unidadId: null },
+    { ...visita(), vigenteHasta: '2026-12-05T07:59' }]) {
+    assert.equal(prepararSolicitudAutorizacion(datos), null);
+  }
 });
 
 test('PMS-327: vencida, revocada, usada y estado desconocido no habilitan solicitud', () => {

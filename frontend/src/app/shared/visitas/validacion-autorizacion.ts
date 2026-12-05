@@ -11,6 +11,17 @@ export interface DatosAutorizacion {
   vigenteHasta: string;
 }
 
+/** Campos aceptados al registrar; el servidor asigna actor, código y estado. */
+export interface SolicitudAutorizacionVisita {
+  nombreVisitante: string;
+  documentoVisitante: string;
+  observacion: string;
+  unidad: { id: number };
+  tipoVisita: { id: number };
+  vigenteDesde: string;
+  vigenteHasta: string;
+}
+
 /** LocalDateTime del contrato actual: conserva la hora civil, sin conversión a UTC. */
 export function normalizarFechaHoraCivil(valor: string): string | null {
   if (typeof valor !== 'string') return null;
@@ -21,7 +32,7 @@ export function normalizarFechaHoraCivil(valor: string): string | null {
 }
 
 export function erroresAutorizacion(
-  datos: DatosAutorizacion, exigirDocumento = false,
+  datos: DatosAutorizacion, exigirDocumento = true,
 ): Record<string, string> {
   const errores: Record<string, string> = {};
   if (!datos.nombreVisitante.trim()) errores['nombreVisitante'] = 'Ingresa el nombre del visitante.';
@@ -40,14 +51,14 @@ export function erroresAutorizacion(
   return errores;
 }
 
-export const validacionAutorizacion = (exigirDocumento = false): ValidatorFn =>
+export const validacionAutorizacion = (exigirDocumento = true): ValidatorFn =>
   (control): ValidationErrors | null => {
     const errores = erroresAutorizacion(control.getRawValue() as DatosAutorizacion, exigirDocumento);
     return Object.keys(errores).length ? { autorizacion: errores } : null;
   };
 
 /** Usar en el formulario de PMS-321. La API valida unidad/actor/permisos nuevamente. */
-export function crearFormularioAutorizacion(exigirDocumento = false) {
+export function crearFormularioAutorizacion(exigirDocumento = true) {
   return new FormGroup({
     nombreVisitante: new FormControl('', { nonNullable: true }),
     documentoVisitante: new FormControl('', { nonNullable: true }),
@@ -59,10 +70,25 @@ export function crearFormularioAutorizacion(exigirDocumento = false) {
   }, { validators: validacionAutorizacion(exigirDocumento) });
 }
 
-export function prepararAutorizacion(datos: DatosAutorizacion, exigirDocumento = false): DatosAutorizacion | null {
+export function prepararAutorizacion(datos: DatosAutorizacion, exigirDocumento = true): DatosAutorizacion | null {
   if (Object.keys(erroresAutorizacion(datos, exigirDocumento)).length) return null;
   return { ...datos, nombreVisitante: datos.nombreVisitante.trim(),
     documentoVisitante: datos.documentoVisitante.trim(), observacion: datos.observacion.trim(),
     vigenteDesde: normalizarFechaHoraCivil(datos.vigenteDesde)!,
     vigenteHasta: normalizarFechaHoraCivil(datos.vigenteHasta)! };
+}
+
+/** Contrato POST /api/visita publicado por el equipo el 05/12/2026. */
+export function prepararSolicitudAutorizacion(datos: DatosAutorizacion): SolicitudAutorizacionVisita | null {
+  const validos = prepararAutorizacion(datos, true);
+  if (!validos) return null;
+  return {
+    nombreVisitante: validos.nombreVisitante,
+    documentoVisitante: validos.documentoVisitante,
+    observacion: validos.observacion,
+    unidad: { id: validos.unidadId! },
+    tipoVisita: { id: validos.tipoVisitaId! },
+    vigenteDesde: validos.vigenteDesde,
+    vigenteHasta: validos.vigenteHasta,
+  };
 }
