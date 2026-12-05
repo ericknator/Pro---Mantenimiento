@@ -1,0 +1,14 @@
+:host { display: block; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font-weight: 700; padding: 0; }
+.ayuda { margin: .4rem 0 1rem; color: var(--c-muted, #64708a); }
+.campos { display: flex; align-items: end; flex-wrap: wrap; gap: 1rem; }
+label { display: grid; gap: .4rem; font-weight: 600; flex: 1 1 12rem; }
+input, button { box-sizing: border-box; font: inherit; min-height: 44px; border-radius: 10px; padding: .65rem .85rem; }
+input { width: 100%; border: 1px solid var(--c-muted, #64708a); background: #fff; color: var(--c-ink, #0f1a2e); }
+input[aria-invalid='true'] { border-color: var(--c-danger, #dc2626); }
+button { border: 0; background: var(--c-primary, #2563eb); color: #fff; cursor: pointer; font-weight: 600; }
+button:disabled { opacity: .65; cursor: wait; }
+input:focus-visible, button:focus-visible { outline: 3px solid var(--c-teal, #0f9488); outline-offset: 3px; }
+.error { color: var(--c-danger, #dc2626); margin: .8rem 0 0; }
+@media (max-width: 480px) { button { width: 100%; } }
