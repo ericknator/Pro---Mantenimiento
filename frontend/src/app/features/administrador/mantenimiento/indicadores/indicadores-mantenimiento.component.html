@@ -95,6 +95,9 @@
       </form>
     }
 
+    @if (periodoEditado()) {
+      <p role="status">Aplica el periodo seleccionado para consultar sus indicadores.</p>
+    }
     @if (mensajeRecalculado() && !errorCarga() && !cargando()) {
       <div class="banner-recalculado" role="status">
         <span>✓ {{ mensajeRecalculado() }}</span>
@@ -152,14 +155,18 @@
           <div class="subcard-head">
             <div class="subcard-title-row">
               <span class="subcard-eyebrow">POR ATENDER</span>
+              @if (!errorTareas()) {
               <span class="pill-tareas">
                 {{ tareasPorAtender().length }}
                 {{ tareasPorAtender().length === 1 ? 'tarea' : 'tareas' }}
               </span>
+              }
             </div>
           </div>
 
-          @if (tareasPorAtender().length === 0) {
+          @if (errorTareas()) {
+            <p class="estado-feedback--error" role="alert">{{ errorTareas() }}</p>
+          } @else if (tareasPorAtender().length === 0) {
             <p class="empty-inline">
               No hay tareas pendientes o vencidas dentro del periodo seleccionado.
             </p>
@@ -201,7 +208,9 @@
             <p class="subcard-sub">Activos con 2 o más fallas en el periodo</p>
           </div>
 
-          @if (fallasRecurrentesLista().length === 0) {
+          @if (errorFallas()) {
+            <p class="estado-feedback--error" role="alert">{{ errorFallas() }}</p>
+          } @else if (fallasRecurrentesLista().length === 0) {
             <p class="empty-inline">
               @if (kpi.fallasRecurrentes > 0) {
                 Se detectaron {{ kpi.fallasRecurrentes }} activos con fallas recurrentes en el periodo. Consulta el historial de activos para ver el detalle.

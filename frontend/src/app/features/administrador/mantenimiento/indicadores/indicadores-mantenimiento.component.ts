@@ -1,7 +1,8 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { errorPeriodo } from '../../../../shared/filtro-periodo/periodo-consulta';
 import {
   FallaRecurrenteItem,
   IndicadoresMantenimientoApi,
@@ -18,7 +19,7 @@ type PresetPeriodo = '3m' | '6m' | 'anio' | 'personalizado';
   templateUrl: './indicadores-mantenimiento.component.html',
   styleUrl: './indicadores-mantenimiento.component.scss',
 })
-export class IndicadoresMantenimientoComponent implements OnInit {
+export class IndicadoresMantenimientoComponent implements OnInit, OnDestroy {
   private readonly indicadoresService = inject(IndicadoresMantenimientoService);
   private consultaVersion = 0;
 
@@ -35,6 +36,9 @@ export class IndicadoresMantenimientoComponent implements OnInit {
   readonly tareasPorAtender = signal<TareaPorAtender[]>([]);
   readonly fallasRecurrentesLista = signal<FallaRecurrenteItem[]>([]);
   readonly mensajeRecalculado = signal<string | null>(null);
+  readonly errorTareas = signal<string | null>(null);
+  readonly errorFallas = signal<string | null>(null);
+  readonly periodoEditado = signal(false);
 
   readonly rangoFormateado = computed(() => {
     const ini = this.fechaInicio();
@@ -49,9 +53,26 @@ export class IndicadoresMantenimientoComponent implements OnInit {
     this.seleccionarPreset('6m', false);
   }
 
+  ngOnDestroy(): void {
+    this.consultaVersion++;
+  }
+
+  private invalidarConsulta(): void {
+    this.consultaVersion++;
+    this.cargando.set(false);
+    this.indicadores.set(null);
+    this.tareasPorAtender.set([]);
+    this.fallasRecurrentesLista.set([]);
+    this.errorCarga.set(null);
+    this.errorTareas.set(null);
+    this.errorFallas.set(null);
+    this.mensajeRecalculado.set(null);
+  }
+
   seleccionarPreset(preset: PresetPeriodo, mostrarBanner = true): void {
     this.presetActivo.set(preset);
     this.errorFiltro.set(null);
+    this.periodoEditado.set(false);
 
     if (preset === 'personalizado') {
       this.customDesde.set(this.fechaInicio());
@@ -68,6 +89,8 @@ export class IndicadoresMantenimientoComponent implements OnInit {
   }
 
   editarFechaPersonalizada(campo: 'desde' | 'hasta', valor: string): void {
+    this.invalidarConsulta();
+    this.periodoEditado.set(true);
     if (campo === 'desde') {
       this.customDesde.set(valor);
     } else {
@@ -82,12 +105,18 @@ export class IndicadoresMantenimientoComponent implements OnInit {
     const error = this.validarRango(desde, hasta);
     this.errorFiltro.set(error);
 
-    if (error || this.cargando()) {
+    if (error) {
+      this.invalidarConsulta();
+      this.periodoEditado.set(true);
+      return;
+    }
+    if (this.cargando()) {
       return;
     }
 
     this.fechaInicio.set(desde);
     this.fechaFin.set(hasta);
+    this.periodoEditado.set(false);
     void this.consultarPeriodo(desde, hasta, true);
   }
 
@@ -106,6 +135,13 @@ export class IndicadoresMantenimientoComponent implements OnInit {
     hasta: string,
     mostrarBanner: boolean
   ): Promise<void> {
+    const error = this.validarRango(desde, hasta);
+    if (error) {
+      this.invalidarConsulta();
+      this.errorFiltro.set(error);
+      return;
+    }
+    this.invalidarConsulta();
     const version = ++this.consultaVersion;
     this.cargando.set(true);
     this.errorCarga.set(null);
@@ -113,23 +149,29 @@ export class IndicadoresMantenimientoComponent implements OnInit {
     this.mensajeRecalculado.set(null);
 
     try {
-      const [metricas, tareas, fallas] = await Promise.all([
+      const [resultadoMetricas, resultadoTareas, resultadoFallas] = await Promise.allSettled([
         this.indicadoresService.obtenerIndicadores(desde, hasta),
-        this.indicadoresService.obtenerTareasPorAtender(desde, hasta).catch(() => [] as TareaPorAtender[]),
-        this.indicadoresService.obtenerFallasRecurrentes(desde, hasta).catch(() => [] as FallaRecurrenteItem[]),
+        this.indicadoresService.obtenerTareasPorAtender(desde, hasta),
+        this.indicadoresService.obtenerFallasRecurrentes(desde, hasta),
       ]);
 
       if (version !== this.consultaVersion) {
         return;
       }
 
-      if (!metricas) {
-        throw new Error('La respuesta del servidor no incluyó indicadores.');
+      if (resultadoMetricas.status === 'rejected') throw resultadoMetricas.reason;
+      const metricas = resultadoMetricas.value;
+      if (!metricas || metricas.fechaInicio !== desde || metricas.fechaFin !== hasta ||
+          ![metricas.pendientes, metricas.vencidas, metricas.ejecutadas, metricas.fallasRecurrentes]
+            .every((valor) => Number.isSafeInteger(valor) && valor >= 0)) {
+        throw new Error('La respuesta del servidor no corresponde al periodo o contiene indicadores inválidos.');
       }
 
       this.indicadores.set(metricas);
-      this.tareasPorAtender.set(tareas);
-      this.fallasRecurrentesLista.set(fallas);
+      if (resultadoTareas.status === 'fulfilled') this.tareasPorAtender.set(resultadoTareas.value);
+      else this.errorTareas.set('No se pudo consultar el detalle de tareas. No se confirma ausencia de registros.');
+      if (resultadoFallas.status === 'fulfilled') this.fallasRecurrentesLista.set(resultadoFallas.value);
+      else this.errorFallas.set('No se pudo consultar el detalle de fallas recurrentes. Intenta actualizar el periodo.');
 
       if (mostrarBanner) {
         this.mensajeRecalculado.set(
@@ -176,32 +218,7 @@ export class IndicadoresMantenimientoComponent implements OnInit {
   }
 
   private validarRango(desde: string, hasta: string): string | null {
-    if (!desde || !hasta) {
-      return 'Selecciona la fecha inicial y la fecha final.';
-    }
-    if (!this.esFechaCivil(desde) || !this.esFechaCivil(hasta)) {
-      return 'Ingresa fechas válidas para el periodo de consulta.';
-    }
-    if (hasta < desde) {
-      return 'La fecha final debe ser igual o posterior a la inicial.';
-    }
-    return null;
-  }
-
-  private esFechaCivil(valor: string): boolean {
-    const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
-    if (!partes) {
-      return false;
-    }
-    const anio = Number(partes[1]);
-    const mes = Number(partes[2]);
-    const dia = Number(partes[3]);
-    if (anio < 1 || mes < 1 || mes > 12 || dia < 1) {
-      return false;
-    }
-    const bisiesto = anio % 4 === 0 && (anio % 100 !== 0 || anio % 400 === 0);
-    const diasPorMes = [31, bisiesto ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    return dia <= diasPorMes[mes - 1];
+    return errorPeriodo({ desde, hasta });
   }
 
   private formatearFechaLatam(fechaCivil: string): string {

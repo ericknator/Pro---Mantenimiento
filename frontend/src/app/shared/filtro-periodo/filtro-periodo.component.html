@@ -1,0 +1,27 @@
+<form class="periodo" (ngSubmit)="aplicar()" novalidate [attr.aria-busy]="cargando">
+  <fieldset>
+    <legend>Periodo de consulta</legend>
+    <p class="ayuda" [id]="id + '-ayuda'">Incluye la fecha inicial y la fecha final.</p>
+    <div class="campos">
+      <label [for]="id + '-desde'">Desde
+        <input type="date" name="desde" [id]="id + '-desde'" required
+          [ngModel]="seleccion().desde" (ngModelChange)="editar('desde', $event)"
+          [attr.aria-invalid]="error() ? 'true' : null"
+          [attr.aria-describedby]="id + '-ayuda' + (error() ? ' ' + id + '-error' : '')" />
+      </label>
+      <label [for]="id + '-hasta'">Hasta
+        <input type="date" name="hasta" [id]="id + '-hasta'" required
+          [min]="seleccion().desde" [ngModel]="seleccion().hasta"
+          (ngModelChange)="editar('hasta', $event)"
+          [attr.aria-invalid]="error() ? 'true' : null"
+          [attr.aria-describedby]="id + '-ayuda' + (error() ? ' ' + id + '-error' : '')" />
+      </label>
+      <button type="submit" [disabled]="cargando">
+        {{ cargando ? 'Actualizando…' : etiquetaBoton }}
+      </button>
+    </div>
+    @if (error()) {
+      <p class="error" role="alert" [id]="id + '-error'">{{ error() }}</p>
+    }
+  </fieldset>
+</form>

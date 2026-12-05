@@ -177,7 +177,7 @@ export class IndicadoresMantenimientoService {
           `${this.apiBaseUrl}/activo`,
           { headers }
         )
-      ).catch(() => [] as ActivoApi[]),
+      ),
     ]);
 
     const mapaActivos = new Map<number, ActivoApi>();
