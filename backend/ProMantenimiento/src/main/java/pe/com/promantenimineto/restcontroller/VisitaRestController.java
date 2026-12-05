@@ -3,6 +3,8 @@ package pe.com.promantenimineto.restcontroller;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import pe.com.promantenimineto.entity.UsuarioPerfilEntity;
 import pe.com.promantenimineto.entity.VisitaEntity;
 import pe.com.promantenimineto.service.VisitaService;
 
@@ -40,7 +43,12 @@ public class VisitaRestController {
 	
 	@PostMapping
 	public VisitaEntity add(@RequestBody VisitaEntity obj) {
-		return servicio.add(obj);
+	    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+	    Object principal = authentication.getPrincipal();
+	    if (!(principal instanceof UsuarioPerfilEntity usuario)) {
+	        throw new RuntimeException("No se pudo identificar al usuario autenticado");
+	    }
+	    return servicio.add(obj, usuario.getId());
 	}
 	
 	@PutMapping("{id}")
@@ -56,5 +64,20 @@ public class VisitaRestController {
 	@PatchMapping("{id}")
 	public VisitaEntity enable(@PathVariable Long id) {
 		return servicio.enable(id);
+	}
+	
+	@GetMapping("/mis-visitas")
+	public List<VisitaEntity> findMisVisitas() {
+
+	    Authentication authentication =
+	            SecurityContextHolder.getContext().getAuthentication();
+
+	    Object principal = authentication.getPrincipal();
+
+	    if (!(principal instanceof UsuarioPerfilEntity usuario)) {
+	        throw new RuntimeException("No se pudo identificar al usuario autenticado");
+	    }
+
+	    return servicio.findByAutorizadoPorId(usuario.getId());
 	}
 }

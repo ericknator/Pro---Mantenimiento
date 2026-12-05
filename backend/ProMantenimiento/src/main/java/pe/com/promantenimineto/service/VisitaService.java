@@ -10,9 +10,11 @@ public interface VisitaService {
 	
 	List<VisitaEntity> findAllCustom();
 	
+	List<VisitaEntity> findByAutorizadoPorId(Long usuarioId);
+	
 	VisitaEntity findById(Long id);
 	
-	VisitaEntity add(VisitaEntity obj);
+	VisitaEntity add(VisitaEntity obj, Long usuarioId);
 	
 	VisitaEntity update(VisitaEntity obj, Long id);
 	

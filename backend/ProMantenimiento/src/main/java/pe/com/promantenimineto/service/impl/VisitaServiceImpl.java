@@ -1,12 +1,21 @@
 package pe.com.promantenimineto.service.impl;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import pe.com.promantenimineto.entity.EstadoVisitaEntity;
+import pe.com.promantenimineto.entity.TipoVisitaEntity;
+import pe.com.promantenimineto.entity.UsuarioUnidadEntity;
 import pe.com.promantenimineto.entity.VisitaEntity;
+import pe.com.promantenimineto.repository.EstadoVisitaRepository;
+import pe.com.promantenimineto.repository.TipoVisitaRepository;
+import pe.com.promantenimineto.repository.UsuarioUnidadRepository;
 import pe.com.promantenimineto.repository.VisitaRepository;
 import pe.com.promantenimineto.service.VisitaService;
 
@@ -15,6 +24,15 @@ public class VisitaServiceImpl implements VisitaService{
 
     @Autowired
     private VisitaRepository repositorio;
+    @Autowired
+    private UsuarioUnidadRepository usuarioUnidadRepositorio;
+
+    @Autowired
+    private TipoVisitaRepository tipoVisitaRepositorio;
+
+    @Autowired
+    private EstadoVisitaRepository estadoVisitaRepositorio;
+    
 
     @Override
     public List<VisitaEntity> findAll() {
@@ -32,7 +50,84 @@ public class VisitaServiceImpl implements VisitaService{
     }
 
     @Override
-    public VisitaEntity add(VisitaEntity obj) {
+    public List<VisitaEntity> findByAutorizadoPorId(Long usuarioId) {
+        return repositorio.findByAutorizadoPorId(usuarioId);
+    }
+
+    @Override
+    @Transactional
+    public VisitaEntity add(VisitaEntity obj, Long usuarioId) {
+
+        // 1. Validar datos obligatorios
+        if (obj.getNombreVisitante() == null || obj.getNombreVisitante().isBlank()) {
+            throw new RuntimeException("El nombre del visitante es obligatorio");
+        }
+        if (obj.getDocumentoVisitante() == null || obj.getDocumentoVisitante().isBlank()) {
+        	    throw new RuntimeException("El documento del visitante es obligatorio");
+        	}
+
+        if (obj.getTipoVisita() == null || obj.getTipoVisita().getId() == null) {
+            throw new RuntimeException("Debe seleccionar un motivo de visita");
+        }
+
+        if (obj.getUnidad() == null || obj.getUnidad().getId() == null) {
+            throw new RuntimeException("Debe seleccionar una unidad residencial");
+        }
+
+        if (obj.getVigenteDesde() == null || obj.getVigenteHasta() == null) {
+            throw new RuntimeException("Debe indicar el periodo de vigencia");
+        }
+
+        // 2. Validar periodo
+        if (!obj.getVigenteHasta().isAfter(obj.getVigenteDesde())) {
+            throw new RuntimeException(
+                "La fecha final debe ser posterior a la fecha inicial"
+            );
+        }
+
+        // 3. Verificar que el usuario tenga autorización sobre la unidad
+        List<UsuarioUnidadEntity> relaciones =
+            usuarioUnidadRepositorio.findByUsuarioIdAndActivoTrue(usuarioId);
+
+        UsuarioUnidadEntity relacion = relaciones.stream()
+            .filter(uu -> uu.getUnidad().getId().equals(obj.getUnidad().getId()))
+            .filter(uu -> Boolean.TRUE.equals(uu.getUnidad().getActivo()))
+            .findFirst()
+            .orElseThrow(() -> new RuntimeException(
+                "No tienes autorización para registrar visitas en esta unidad"
+            ));
+
+        if (!Boolean.TRUE.equals(relacion.getUsuario().getActivo())) {
+            throw new RuntimeException("El usuario se encuentra inactivo");
+        }
+
+        // 4. Obtener tipo de visita activo
+        TipoVisitaEntity tipo = tipoVisitaRepositorio
+            .findActivoById(obj.getTipoVisita().getId())
+            .orElseThrow(() -> new RuntimeException(
+                "El tipo de visita seleccionado no existe o está inactivo"
+            ));
+
+        // 5. Obtener estado inicial
+        EstadoVisitaEntity estado = estadoVisitaRepositorio
+            .findActivoByCodigo("PREAUTORIZADA")
+            .orElseThrow(() -> new RuntimeException(
+                "No se encuentra configurado el estado PREAUTORIZADA"
+            ));
+
+        // 6. Asignar información de la autorización
+        obj.setCodigo("VIS-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        obj.setAutorizadoPor(relacion.getUsuario());
+        obj.setUnidad(relacion.getUnidad());
+        obj.setTipoVisita(tipo);
+        obj.setEstadoVisita(estado);
+        obj.setCodigoAcceso(null);
+
+        LocalDateTime ahora = LocalDateTime.now();
+        obj.setCreadoEn(ahora);
+        obj.setActualizadoEn(ahora);
+
+        // 7. Registrar autorización
         return repositorio.save(obj);
     }
 
@@ -52,4 +147,6 @@ public class VisitaServiceImpl implements VisitaService{
     public VisitaEntity enable(Long id) {
         return null;
     }
+    
+    
 }
