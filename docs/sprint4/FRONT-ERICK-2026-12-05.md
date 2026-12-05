@@ -8,7 +8,7 @@ Fecha de trabajo: 5 de diciembre de 2026. Base consultada: `main`, commit `d6994
 | --- | --- | --- |
 | PMS-307 / HU-MAN-08 | Refuerzo de filtros y consultas dentro del dashboard real de PMS-306: limpieza al editar, validación del periodo devuelto, descarte de respuestas anteriores, errores de detalle diferenciados de resultados vacíos. | Publicación del endpoint de indicadores y ejecución integrada con datos reales, permisos y QA PMS-308. |
 | PMS-312 / HU-MAN-07 | Componente de selección del periodo de costos, carga, error, ausencia de datos e información incompleta; solo presenta el total entregado por el adaptador del servicio. | Incorporación en PMS-311 y conexión con la API de costos; comprobar el DTO del servidor y la conciliación real de importes. |
-| PMS-322 / HU-ACC-01 | Factoría de FormGroup, validador de autorización, normalización de fechas civiles y resumen de errores. | Incorporación en el formulario PMS-321 y comprobación del contrato final de autorización con el servidor. |
+| PMS-322 / HU-ACC-01 | Factoría de FormGroup, validador, normalización civil, resumen de errores y preparación del contrato POST de visitas. Documento obligatorio por defecto conforme al servicio publicado. | Incorporación en el formulario PMS-321 y validación integrada con el servicio publicado por el equipo. |
 | PMS-327 / HU-ACC-02 | Mensajes de vigencia y rechazo de autorización para la solicitud de QR. Carga, error y estados desconocidos no habilitan la solicitud. | Incorporación en PMS-326 y adaptación de la respuesta real de vigencia, emisión y revocación. |
 | PMS-332 / HU-ACC-03 | Resultado permitido/rechazado y evento de solicitud de registro de ingreso únicamente con permiso explícito y visita válida. | Incorporación en PMS-331 y conexión con validación/registro de decisión en backend. |
 | PMS-338 / HU-ACC-04 | Presentación del evento persistido: sin ingreso, en edificio, completado o inconsistente. Conserva marcas y vínculo a la misma visita. | Incorporación en PMS-337 y comprobación de persistencia de ingreso/salida y permisos. |
@@ -48,11 +48,11 @@ Usar `crearFormularioAutorizacion()` de `shared/visitas/validacion-autorizacion.
 <app-errores-autorizacion [formulario]="formulario" [enviado]="intentoGuardar" />
 ```
 
-Antes de enviar, marcar los controles como visitados y ejecutar `prepararAutorizacion(formulario.getRawValue())`; si devuelve `null`, no emitir la solicitud. Los nombres se recortan y las fechas se normalizan a `YYYY-MM-DDTHH:mm:ss`, conservando la hora civil.
+Antes de enviar, marcar los controles como visitados y ejecutar `prepararSolicitudAutorizacion(formulario.getRawValue())`; si devuelve `null`, no emitir la solicitud. Los nombres se recortan y las fechas se normalizan a `YYYY-MM-DDTHH:mm:ss`, conservando la hora civil. Esta función prepara exclusivamente los campos del contrato `POST /api/visita`: `nombreVisitante`, `documentoVisitante`, `observacion`, `unidad: { id }`, `tipoVisita: { id }`, `vigenteDesde` y `vigenteHasta`. No envía identificador, usuario autorizante, estado, código ni token; el servidor asigna esos datos.
 
-La vigencia exige fin estrictamente posterior al inicio: es la regla real de `chk_visita_vigencia` del script SQL. Los límites de 150/30/500 caracteres se toman del modelo vigente. El documento es opcional por defecto, como en el esquema; si el equipo ratifica su obligatoriedad para el piloto, usar `crearFormularioAutorizacion(true)` y `prepararAutorizacion(datos, true)`. No se impone un formato de DNI porque también puede corresponder otro documento.
+La vigencia exige fin estrictamente posterior al inicio: es la regla real de `chk_visita_vigencia` del script SQL. Los límites de 150/30/500 caracteres se toman del modelo vigente. El servicio publicado por Gean en `88b82f5` exige documento, por lo que el validador y el FormGroup ahora lo requieren por defecto. La opción explícita `false` permanece disponible en los ayudantes genéricos, pero `prepararSolicitudAutorizacion` exige siempre el documento para esta API. No se impone un formato de DNI porque también puede corresponder otro documento.
 
-El servidor debe verificar la unidad autorizada y obtener el actor autenticado; estos validadores no acreditan permisos ni permiten seleccionar libremente un residente. Debe acordarse la interpretación de la hora civil con backend.
+El código del servidor en `88b82f5` obtiene el actor autenticado, verifica su relación activa con la unidad, el tipo activo y el rango, y asigna el estado PREAUTORIZADA. También publica `GET /api/visita/mis-visitas`. Esta revisión de código y los despliegues exitosos de Railway no equivalen a ejecutar el flujo autenticado: falta incorporar PMS-321 y comprobar creación, recuperación, permisos y límites temporales. Debe acordarse la interpretación de la hora civil con backend.
 
 ### PMS-327: estado de la autorización para QR
 
@@ -92,13 +92,13 @@ Sin evento muestra ausencia de ingreso. Con ingreso y sin salida muestra En el e
 node scripts/sprint4-test/run.cjs
 ```
 
-Resultado del 05/12/2026: compilación Angular con strictTemplates y TypeScript estricto satisfactoria; **25 pruebas aprobadas**, cero fallos. Se ejercitan el componente real de indicadores con su servicio sustituido por un doble controlado, el controlador de costos, el FormGroup y los componentes de estado.
+Resultado actualizado del 05/12/2026 tras contrastar el contrato de visitas de `88b82f5`: compilación Angular con strictTemplates y TypeScript estricto satisfactoria; **27 pruebas aprobadas**, cero fallos. Se ejercitan el componente real de indicadores con su servicio sustituido por un doble controlado, el controlador de costos, el FormGroup y los componentes de estado. La ejecución inicial del PR #63 tenía 25 pruebas; esta actualización incorpora dos casos del formato de solicitud y refuerza la obligatoriedad del documento.
 
 | Subtarea | Pruebas | Escenarios principales |
 | --- | ---: | --- |
 | PMS-307 | 9 | Presets, límites de fecha, rango inválido, consultas atrasadas, edición/destrucción, errores parciales y HTTP, respuesta de otro periodo, reintento y ceros reales de la respuesta. |
 | PMS-312 | 5 | Activo/periodo, ausencia/incompletitud/error, validación del detalle, cambio de activo, rango inválido sin petición. |
-| PMS-322 | 4 | Obligatorios configurados, vigencia, longitudes del esquema y bloqueo del FormGroup. |
+| PMS-322 | 6 | Documento obligatorio por defecto, vigencia, longitudes, bloqueo del FormGroup y formato de solicitud sin campos asignados por el servidor. |
 | PMS-327 | 2 | Estados no vigentes/desconocidos y resultados anteriores durante carga/error. |
 | PMS-332 | 2 | Permiso explícito, bloqueo de reenvío y denegación ante resultados no autorizados o ambiguos. |
 | PMS-338 | 3 | Secuencia del mismo evento, marcas inconsistentes y presentación de hora civil/carga/error. |
@@ -109,8 +109,8 @@ Entorno de comprobación: Node.js 26.14.0, Angular 19.2.25 y dependencias locale
 
 ## Cierre y asistencia de IA
 
-Las seis subtareas conservan estado En curso mientras se revisa e integra el código y se completan las pruebas reales en el entorno acordado. El código de costos y visitas está preparado a nivel de componente; no se declara desplegada ni terminada una pantalla que todavía no existe. El PR #63 se amplía a estas seis subtareas y conserva su historial, incorporando main como padre de integración, sin force-push.
+El PR #63 fue fusionado mediante `79f817c`. PMS-307 se validó posteriormente en la web pública con dos periodos y la restricción del calendario, y pasó a Listo. Las otras cinco subtareas conservan estado En curso: sus componentes están integrados en el repositorio y aún requieren conexión a sus pantallas y validación real. La actualización del contrato de visitas en este cambio no crea rutas ni sustituye el formulario PMS-321.
 
-Registro para el Anexo A: ChatGPT/Codex, Sprint 4, revisión del código integrado de PMS-306, desarrollo asistido de PMS-307/312/322/327/332/338, pruebas y guía de integración. Validación ejecutada por el asistente: compilación estricta, 25 pruebas y compilación optimizada con la excepción local de fuentes descrita. Revisión y comprensión por el equipo, conexión con servicios reales y validación final del producto: pendientes.
+Registro para el Anexo A: ChatGPT/Codex, Sprint 4, revisión del código integrado de PMS-306 y del contrato de visitas publicado por Gean, desarrollo asistido de PMS-307/312/322/327/332/338, pruebas y guía de integración. Validación ejecutada por el asistente: compilación estricta y 27 pruebas; compilación optimizada inicial con la excepción local de fuentes descrita. Erick ejecutó la validación pública de los filtros de PMS-307 y compartió las capturas revisadas. Revisión y comprensión del ajuste de visitas por el equipo, incorporación del formulario y validación final de ese flujo: pendientes. Este cambio solo modifica frontend, pruebas frontend y esta guía; no modifica backend ni SQL.
 
 Fuentes: guía ISIL 2026-2 y rúbrica del Entregable 5; instrucciones maestras; CA oficiales de PMS-21/22/29/30/31/32; PR #64 y su nota de integración; esquema SQL y entidades de visita/acceso existentes. No se crean actas, métricas de Scrum, aceptación ni actividades retrospectivas ficticias.
