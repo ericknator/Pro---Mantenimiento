@@ -16,6 +16,7 @@ export class FiltroPeriodoComponent {
   readonly error = signal<string | null>(null);
 
   @Input() cargando = false;
+  @Input() etiquetaBoton = 'Actualizar indicadores';
   @Input() set periodo(valor: PeriodoConsulta | null) {
     if (valor) {
       this.seleccion.set({ ...valor });

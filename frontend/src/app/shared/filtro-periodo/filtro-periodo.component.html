@@ -17,7 +17,7 @@
           [attr.aria-describedby]="id + '-ayuda' + (error() ? ' ' + id + '-error' : '')" />
       </label>
       <button type="submit" [disabled]="cargando">
-        {{ cargando ? 'Actualizando…' : 'Actualizar indicadores' }}
+        {{ cargando ? 'Actualizando…' : etiquetaBoton }}
       </button>
     </div>
     @if (error()) {

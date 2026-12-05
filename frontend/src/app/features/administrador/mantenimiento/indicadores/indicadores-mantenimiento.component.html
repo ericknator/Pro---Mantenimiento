@@ -1,0 +1,254 @@
+<main class="indicadores-page">
+
+  <header class="page-top">
+    <a routerLink="/administrador/mantenimiento" class="link-volver">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m15 18-6-6 6-6"/>
+      </svg>
+      <span>VOLVER A MANTENIMIENTO</span>
+    </a>
+    <h1>Indicadores de mantenimiento</h1>
+    <p>Prioriza acciones según pendientes, vencidos y fallas recurrentes.</p>
+  </header>
+
+  <section class="panel-principal">
+
+    <div class="panel-header">
+      <span class="panel-eyebrow">INDICADORES DEL PERIODO</span>
+
+      <div class="periodo-controles">
+        <div class="periodo-chips-row">
+          <span class="periodo-lbl">Periodo:</span>
+          <button
+            type="button"
+            class="chip-periodo"
+            [class.chip-periodo--active]="presetActivo() === '3m'"
+            [disabled]="cargando()"
+            (click)="seleccionarPreset('3m')"
+          >
+            Últimos 3 meses
+          </button>
+          <button
+            type="button"
+            class="chip-periodo"
+            [class.chip-periodo--active]="presetActivo() === '6m'"
+            [disabled]="cargando()"
+            (click)="seleccionarPreset('6m')"
+          >
+            Últimos 6 meses
+          </button>
+          <button
+            type="button"
+            class="chip-periodo"
+            [class.chip-periodo--active]="presetActivo() === 'anio'"
+            [disabled]="cargando()"
+            (click)="seleccionarPreset('anio')"
+          >
+            Este año
+          </button>
+          <button
+            type="button"
+            class="chip-periodo"
+            [class.chip-periodo--active]="presetActivo() === 'personalizado'"
+            [disabled]="cargando()"
+            (click)="seleccionarPreset('personalizado')"
+          >
+            Personalizado
+          </button>
+        </div>
+
+        @if (rangoFormateado()) {
+          <span class="rango-texto">{{ rangoFormateado() }}</span>
+        }
+      </div>
+    </div>
+
+    @if (presetActivo() === 'personalizado') {
+      <form class="custom-range-bar" (ngSubmit)="aplicarPersonalizado()" novalidate>
+        <div class="custom-fields">
+          <label class="custom-field">
+            <span>Desde</span>
+            <input
+              type="date"
+              name="desde"
+              [ngModel]="customDesde()"
+              (ngModelChange)="editarFechaPersonalizada('desde', $event)"
+            />
+          </label>
+          <label class="custom-field">
+            <span>Hasta</span>
+            <input
+              type="date"
+              name="hasta"
+              [min]="customDesde()"
+              [ngModel]="customHasta()"
+              (ngModelChange)="editarFechaPersonalizada('hasta', $event)"
+            />
+          </label>
+          <button type="submit" class="btn-aplicar" [disabled]="cargando()">
+            {{ cargando() ? 'Actualizando...' : 'Aplicar periodo' }}
+          </button>
+        </div>
+        @if (errorFiltro()) {
+          <p class="filtro-error" role="alert">{{ errorFiltro() }}</p>
+        }
+      </form>
+    }
+
+    @if (periodoEditado()) {
+      <p role="status">Aplica el periodo seleccionado para consultar sus indicadores.</p>
+    }
+    @if (mensajeRecalculado() && !errorCarga() && !cargando()) {
+      <div class="banner-recalculado" role="status">
+        <span>✓ {{ mensajeRecalculado() }}</span>
+      </div>
+    }
+
+    @if (cargando()) {
+      <div class="estado-feedback" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Calculando indicadores del periodo...</span>
+      </div>
+    }
+
+    @if (errorCarga() && !cargando()) {
+      <div class="estado-feedback estado-feedback--error" role="alert">
+        <div>
+          <strong>No se pudieron consultar los indicadores</strong>
+          <p>{{ errorCarga() }}</p>
+        </div>
+        <button type="button" class="btn-reintentar" (click)="reintentar()">
+          Reintentar
+        </button>
+      </div>
+    }
+
+    @if (indicadores(); as kpi) {
+      <div class="kpi-grid">
+        <article class="kpi-card kpi-card--pendientes">
+          <span class="kpi-label">PENDIENTES</span>
+          <strong class="kpi-value">{{ kpi.pendientes }}</strong>
+          <p class="kpi-desc">Programadas en plazo, aún sin ejecutar</p>
+        </article>
+
+        <article class="kpi-card kpi-card--vencidas">
+          <span class="kpi-label">VENCIDAS</span>
+          <strong class="kpi-value">{{ kpi.vencidas }}</strong>
+          <p class="kpi-desc">Fecha programada ya pasó</p>
+        </article>
+
+        <article class="kpi-card kpi-card--ejecutadas">
+          <span class="kpi-label">EJECUTADAS</span>
+          <strong class="kpi-value">{{ kpi.ejecutadas }}</strong>
+          <p class="kpi-desc">Completadas dentro del periodo</p>
+        </article>
+
+        <article class="kpi-card kpi-card--fallas">
+          <span class="kpi-label">FALLAS RECURRENTES</span>
+          <strong class="kpi-value">{{ kpi.fallasRecurrentes }}</strong>
+          <p class="kpi-desc">Activos con 2 o más fallas</p>
+        </article>
+      </div>
+
+      <div class="detalle-grid">
+        <section class="subcard">
+          <div class="subcard-head">
+            <div class="subcard-title-row">
+              <span class="subcard-eyebrow">POR ATENDER</span>
+              @if (!errorTareas()) {
+              <span class="pill-tareas">
+                {{ tareasPorAtender().length }}
+                {{ tareasPorAtender().length === 1 ? 'tarea' : 'tareas' }}
+              </span>
+              }
+            </div>
+          </div>
+
+          @if (errorTareas()) {
+            <p class="estado-feedback--error" role="alert">{{ errorTareas() }}</p>
+          } @else if (tareasPorAtender().length === 0) {
+            <p class="empty-inline">
+              No hay tareas pendientes o vencidas dentro del periodo seleccionado.
+            </p>
+          } @else {
+            <div class="tareas-list">
+              @for (tarea of tareasPorAtender(); track tarea.id) {
+                <article
+                  class="tarea-row"
+                  [class.tarea-row--vencida]="tarea.estado === 'VENCIDA'"
+                  [class.tarea-row--pendiente]="tarea.estado === 'PENDIENTE'"
+                >
+                  <div class="tarea-row__left">
+                    <h4>{{ tarea.codigo }} · {{ tarea.activoNombre }}</h4>
+                    <p>{{ tarea.detalle }}</p>
+                  </div>
+                  <div class="tarea-row__right">
+                    <span
+                      class="estado-pill"
+                      [class.estado-pill--vencida]="tarea.estado === 'VENCIDA'"
+                      [class.estado-pill--pendiente]="tarea.estado === 'PENDIENTE'"
+                    >
+                      {{ tarea.estado }}
+                    </span>
+                    <span class="tiempo-txt">{{ tarea.tiempoTexto }}</span>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+
+          <a routerLink="/administrador/mantenimiento/programar" class="link-footer">
+            VER TODAS LAS TAREAS ›
+          </a>
+        </section>
+
+        <section class="subcard">
+          <div class="subcard-head">
+            <span class="subcard-eyebrow">FALLAS RECURRENTES</span>
+            <p class="subcard-sub">Activos con 2 o más fallas en el periodo</p>
+          </div>
+
+          @if (errorFallas()) {
+            <p class="estado-feedback--error" role="alert">{{ errorFallas() }}</p>
+          } @else if (fallasRecurrentesLista().length === 0) {
+            <p class="empty-inline">
+              @if (kpi.fallasRecurrentes > 0) {
+                Se detectaron {{ kpi.fallasRecurrentes }} activos con fallas recurrentes en el periodo. Consulta el historial de activos para ver el detalle.
+              } @else {
+                No se registran activos con 2 o más fallas en el periodo seleccionado.
+              }
+            </p>
+          } @else {
+            <div class="fallas-list">
+              @for (item of fallasRecurrentesLista(); track item.activoId) {
+                <a
+                  class="falla-row"
+                  [routerLink]="['/administrador/mantenimiento/historial', item.activoId]"
+                >
+                  <div class="falla-row__left">
+                    <h4>{{ item.nombre }}</h4>
+                    <p>{{ item.codigo }} · {{ item.ubicacion }} · {{ item.tipo }}</p>
+                  </div>
+                  <div class="falla-row__right">
+                    <strong>{{ item.totalFallas }}</strong>
+                    <span>fallas</span>
+                  </div>
+                </a>
+              }
+            </div>
+          }
+
+          <a routerLink="/administrador/mantenimiento/historial" class="link-footer">
+            VER HISTORIAL DEL ACTIVO ›
+          </a>
+        </section>
+      </div>
+
+      <p class="nota-pie">
+        Vencida: fecha programada ya pasó sin ejecución. Pendiente: programada dentro del periodo y aún en plazo. Los conteos se calculan con los registros del periodo seleccionado.
+      </p>
+    }
+
+  </section>
+
+</main>
