@@ -6,7 +6,7 @@ Fecha de trabajo: 5 de diciembre de 2026. Base consultada: `main`, commit `d6994
 
 | Jira | Implementación propuesta en este PR | Integración que falta |
 | --- | --- | --- |
-| PMS-307 / HU-MAN-08 | Refuerzo de filtros y consultas dentro del dashboard real de PMS-306: limpieza al editar, validación del periodo devuelto, descarte de respuestas anteriores, errores de detalle diferenciados de resultados vacíos. | Publicación del endpoint de indicadores y ejecución integrada con datos reales, permisos y QA PMS-308. |
+| PMS-307 / HU-MAN-08 | Filtros integrados y validados en la web pública con dos periodos, coincidencia API/interfaz y restricción del calendario. Subtarea Listo. | La validación integral de la historia mantiene su seguimiento separado en PMS-308. |
 | PMS-312 / HU-MAN-07 | Componente de selección del periodo de costos, carga, error, ausencia de datos e información incompleta; solo presenta el total entregado por el adaptador del servicio. | Incorporación en PMS-311 y conexión con la API de costos; comprobar el DTO del servidor y la conciliación real de importes. |
 | PMS-322 / HU-ACC-01 | Factoría de FormGroup, validador, normalización civil, resumen de errores y preparación del contrato POST de visitas. Documento obligatorio por defecto conforme al servicio publicado. | Incorporación en el formulario PMS-321 y validación integrada con el servicio publicado por el equipo. |
 | PMS-327 / HU-ACC-02 | Mensajes de vigencia y rechazo de autorización para la solicitud de QR. Carga, error y estados desconocidos no habilitan la solicitud. | Incorporación en PMS-326 y adaptación de la respuesta real de vigencia, emisión y revocación. |
