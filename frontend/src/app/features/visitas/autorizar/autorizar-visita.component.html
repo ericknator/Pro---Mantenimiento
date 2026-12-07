@@ -1,0 +1,274 @@
+<main class="autorizar-layout">
+
+  @if (!creada()) {
+
+    <header class="page-top">
+      <a routerLink="/modulo/visitas" class="link-volver">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m15 18-6-6 6-6"/>
+        </svg>
+        <span>VOLVER A MIS VISITAS</span>
+      </a>
+      <h1>Autorizar visita</h1>
+      <p>Registra a tu visitante y el periodo en que podrá ingresar al edificio.</p>
+    </header>
+
+    <div class="cards-layout">
+
+      <section class="card-box">
+        <span class="card-eyebrow">NUEVA AUTORIZACIÓN DE VISITA</span>
+        <p class="card-sub">Completa los datos mínimos del visitante y el periodo en que podrá ingresar.</p>
+
+        @if (error()) {
+          <div class="alerta-error" role="alert">
+            <p>{{ error() }}</p>
+          </div>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="registrar()" novalidate>
+          <div class="form-section">
+            <label class="form-label" for="nombreVisitanteInput">
+              Nombre completo del visitante <span>*</span>
+            </label>
+            <input
+              id="nombreVisitanteInput"
+              type="text"
+              class="form-control"
+              formControlName="nombreVisitante"
+              placeholder="Ej: Carlos Ramírez Soto"
+              [class.form-control--error]="mostrarError('nombreVisitante')"
+            />
+            @if (mostrarError('nombreVisitante'); as errMsg) {
+              <span class="field-error">{{ errMsg }}</span>
+            }
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-section">
+              <label class="form-label" for="documentoInput">
+                Documento de identidad <span>*</span>
+              </label>
+              <input
+                id="documentoInput"
+                type="text"
+                class="form-control"
+                formControlName="documentoVisitante"
+                placeholder="Ej: 45871236"
+                [class.form-control--error]="mostrarError('documentoVisitante')"
+              />
+              @if (mostrarError('documentoVisitante'); as errMsg) {
+                <span class="field-error">{{ errMsg }}</span>
+              }
+            </div>
+
+            <div class="form-section">
+              <label class="form-label" for="motivoSelect">
+                Motivo de la visita <span>*</span>
+              </label>
+              <select
+                id="motivoSelect"
+                class="form-control"
+                formControlName="tipoVisitaId"
+                [class.form-control--error]="mostrarError('tipoVisitaId')"
+              >
+                <option [ngValue]="null">Selecciona el motivo</option>
+                @for (tipo of tipos(); track tipo.id) {
+                  <option [ngValue]="tipo.id">{{ tipo.nombre }}</option>
+                }
+              </select>
+              @if (mostrarError('tipoVisitaId'); as errMsg) {
+                <span class="field-error">{{ errMsg }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="form-section">
+            <label class="form-label" for="unidadSelect">
+              Unidad que autoriza
+            </label>
+            <select
+              id="unidadSelect"
+              class="form-control"
+              formControlName="unidadId"
+              [class.form-control--error]="mostrarError('unidadId')"
+            >
+              <option [ngValue]="null">Selecciona tu unidad</option>
+              @for (unidad of unidades(); track unidad.id) {
+                <option [ngValue]="unidad.id">{{ unidad.etiqueta }}</option>
+              }
+            </select>
+            <span class="field-hint">Se asigna según las unidades asociadas a tu perfil.</span>
+            @if (mostrarError('unidadId'); as errMsg) {
+              <span class="field-error">{{ errMsg }}</span>
+            }
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-section">
+              <label class="form-label" for="desdeInput">
+                Inicio de vigencia <span>*</span>
+              </label>
+              <input
+                id="desdeInput"
+                type="datetime-local"
+                class="form-control"
+                formControlName="vigenteDesde"
+                [class.form-control--error]="mostrarError('vigenteDesde')"
+              />
+              @if (mostrarError('vigenteDesde'); as errMsg) {
+                <span class="field-error">{{ errMsg }}</span>
+              }
+            </div>
+
+            <div class="form-section">
+              <label class="form-label" for="hastaInput">
+                Fin de vigencia <span>*</span>
+              </label>
+              <input
+                id="hastaInput"
+                type="datetime-local"
+                class="form-control"
+                formControlName="vigenteHasta"
+                [class.form-control--error]="mostrarError('vigenteHasta')"
+              />
+              @if (mostrarError('vigenteHasta'); as errMsg) {
+                <span class="field-error">{{ errMsg }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="form-section">
+            <label class="form-label" for="obsInput">
+              Observaciones (opcional)
+            </label>
+            <textarea
+              id="obsInput"
+              rows="2"
+              class="form-control form-control--textarea"
+              formControlName="observacion"
+              placeholder="Ej: Llega en auto, placa ABC-123"
+            ></textarea>
+            @if (mostrarError('observacion'); as errMsg) {
+              <span class="field-error">{{ errMsg }}</span>
+            }
+          </div>
+
+          <div class="form-actions">
+            <a routerLink="/modulo/visitas" class="btn-secundario">CANCELAR</a>
+            <button
+              type="submit"
+              class="btn-primario"
+              [disabled]="enviando() || cargandoCatalogos() || unidades().length === 0"
+            >
+              {{ enviando() ? 'REGISTRANDO...' : 'REGISTRAR AUTORIZACIÓN' }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <aside class="card-box card-box--resumen">
+        <span class="card-eyebrow">RESUMEN</span>
+
+        <div class="resumen-grid">
+          <div class="resumen-row">
+            <span class="resumen-lbl">VISITANTE</span>
+            <span class="resumen-val">{{ visitanteResumen() }}</span>
+          </div>
+          <div class="resumen-row">
+            <span class="resumen-lbl">MOTIVO</span>
+            <span class="resumen-val">{{ motivoResumen() }}</span>
+          </div>
+          <div class="resumen-row">
+            <span class="resumen-lbl">UNIDAD</span>
+            <span class="resumen-val">{{ unidadResumen() }}</span>
+          </div>
+          <div class="resumen-row">
+            <span class="resumen-lbl">VIGENCIA</span>
+            <span class="resumen-val">{{ vigenciaResumen() }}</span>
+          </div>
+          <div class="resumen-row">
+            <span class="resumen-lbl">DURACIÓN</span>
+            <span class="resumen-val">{{ duracionResumen() }}</span>
+          </div>
+        </div>
+
+        <div class="info-banner-blue">
+          La autorización estará <strong>VIGENTE</strong> solo durante el periodo indicado.
+        </div>
+        <p class="resumen-nota">
+          Portería validará el ingreso solo dentro de este periodo. Fuera de él, la autorización no permite el acceso.
+        </p>
+      </aside>
+
+    </div>
+
+  } @else {
+
+    <header class="page-top">
+      <a routerLink="/modulo/visitas" class="link-volver">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m15 18-6-6 6-6"/>
+        </svg>
+        <span>VOLVER A MIS VISITAS</span>
+      </a>
+      <h1>Autorización registrada</h1>
+      <p>Tu visitante podrá ingresar solo durante el periodo autorizado.</p>
+    </header>
+
+    <section class="card-box card-creada">
+      <div class="banner-success">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        <div>
+          <strong>Autorización {{ creada()!.codigo }} registrada correctamente.</strong>
+          <p>Se notificó a portería. Puedes generar un código QR para agilizar el ingreso.</p>
+        </div>
+      </div>
+
+      <div class="creada-head">
+        <div>
+          <span class="creada-codigo">{{ creada()!.codigo }}</span>
+          <h2>{{ creada()!.nombreVisitante }}</h2>
+        </div>
+        <span class="badge-vigente">{{ estadoCreadaTexto() }}</span>
+      </div>
+
+      <div class="creada-datos">
+        <div>
+          <span class="dato-lbl">DOCUMENTO</span>
+          <strong>{{ creada()!.documentoVisitante || 'No especificado' }}</strong>
+        </div>
+        <div>
+          <span class="dato-lbl">MOTIVO</span>
+          <strong>{{ creada()!.tipoVisita?.nombre || 'Visita' }}</strong>
+        </div>
+        <div>
+          <span class="dato-lbl">UNIDAD</span>
+          <strong>{{ unidadDeVisita(creada()!) }}</strong>
+        </div>
+        <div>
+          <span class="dato-lbl">INICIO</span>
+          <strong>{{ formatearFecha(creada()!.vigenteDesde) }}</strong>
+        </div>
+        <div>
+          <span class="dato-lbl">FIN</span>
+          <strong>{{ formatearFecha(creada()!.vigenteHasta) }}</strong>
+        </div>
+        <div>
+          <span class="dato-lbl">REGISTRADA</span>
+          <strong>{{ formatearFecha(creada()!.creadoEn) }} por {{ usuarioNombre() }}</strong>
+        </div>
+      </div>
+
+      <div class="creada-actions">
+        <a routerLink="/modulo/visitas" class="btn-secundario">VER MIS VISITAS</a>
+        <button type="button" class="btn-primario" (click)="irAGenerarQr()">
+          GENERAR CÓDIGO QR
+        </button>
+      </div>
+    </section>
+
+  }
+
+</main>
