@@ -158,7 +158,7 @@
             <button
               type="submit"
               class="btn-primario"
-              [disabled]="enviando() || cargandoCatalogos() || unidades().length === 0"
+              [disabled]="enviando() || cargandoCatalogos() || unidades().length === 0 || periodoInvalido()"
             >
               {{ enviando() ? 'REGISTRANDO...' : 'REGISTRAR AUTORIZACIÓN' }}
             </button>
@@ -184,17 +184,27 @@
           </div>
           <div class="resumen-row">
             <span class="resumen-lbl">VIGENCIA</span>
-            <span class="resumen-val">{{ vigenciaResumen() }}</span>
+            <span class="resumen-val" [class.resumen-val--error]="periodoInvalido()">
+              {{ vigenciaResumen() }}
+            </span>
           </div>
           <div class="resumen-row">
             <span class="resumen-lbl">DURACIÓN</span>
-            <span class="resumen-val">{{ duracionResumen() }}</span>
+            <span class="resumen-val" [class.resumen-val--error]="periodoInvalido()">
+              {{ duracionResumen() }}
+            </span>
           </div>
         </div>
 
-        <div class="info-banner-blue">
-          La autorización estará <strong>VIGENTE</strong> solo durante el periodo indicado.
-        </div>
+        @if (periodoInvalido()) {
+          <div class="alerta-periodo-invalido" role="alert">
+            No se puede registrar: el fin de la vigencia es anterior al inicio. Corrige las fechas para continuar.
+          </div>
+        } @else {
+          <div class="info-banner-blue">
+            La autorización estará <strong>VIGENTE</strong> solo durante el periodo indicado.
+          </div>
+        }
         <p class="resumen-nota">
           Portería validará el ingreso solo dentro de este periodo. Fuera de él, la autorización no permite el acceso.
         </p>

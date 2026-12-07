@@ -84,6 +84,9 @@ export class AutorizarVisitaComponent implements OnInit {
   });
 
   readonly duracionResumen = computed(() => {
+    if (this.periodoInvalido()) {
+      return 'Periodo inválido';
+    }
     const val = { ...this.form.getRawValue(), ...this.formValor() } as DatosAutorizacion;
     const desde = normalizarFechaHoraCivil(val.vigenteDesde ?? '');
     const hasta = normalizarFechaHoraCivil(val.vigenteHasta ?? '');
@@ -98,6 +101,13 @@ export class AutorizarVisitaComponent implements OnInit {
     const horas = Math.floor(minutos / 60);
     const resto = minutos % 60;
     return resto > 0 ? `${horas} h ${resto} min` : `${horas} ${horas === 1 ? 'hora' : 'horas'}`;
+  });
+
+  readonly periodoInvalido = computed(() => {
+    const val = { ...this.form.getRawValue(), ...this.formValor() } as DatosAutorizacion;
+    const desde = normalizarFechaHoraCivil(val.vigenteDesde ?? '');
+    const hasta = normalizarFechaHoraCivil(val.vigenteHasta ?? '');
+    return Boolean(desde && hasta && hasta <= desde);
   });
 
   ngOnInit(): void {
@@ -154,6 +164,9 @@ export class AutorizarVisitaComponent implements OnInit {
   }
 
   mostrarError(campo: string): string | null {
+    if (campo === 'vigenteHasta' && this.periodoInvalido()) {
+      return 'La fecha de fin debe ser posterior al inicio.';
+    }
     const control = this.form.get(campo);
     if (!this.intentandoEnviar() && !(control?.touched || control?.dirty)) {
       return null;

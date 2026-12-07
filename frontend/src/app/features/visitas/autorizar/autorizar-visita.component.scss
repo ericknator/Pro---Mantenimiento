@@ -232,6 +232,10 @@
     font-weight: 700;
     color: #0f172a;
     text-align: right;
+
+    &--error {
+      color: #dc2626;
+    }
   }
 }
 
@@ -242,6 +246,18 @@
   border-radius: 12px;
   padding: 10px 14px;
   font-size: 0.78rem;
+  margin-bottom: 10px;
+}
+
+.alerta-periodo-invalido {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-weight: 700;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 0.78rem;
+  line-height: 1.4;
   margin-bottom: 10px;
 }
 
