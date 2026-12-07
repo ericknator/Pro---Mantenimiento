@@ -1,0 +1,225 @@
+<main class="qr-layout">
+
+  <header class="page-top">
+    <a routerLink="/modulo/visitas" class="link-volver">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m15 18-6-6 6-6"/>
+      </svg>
+      <span>VOLVER A MIS VISITAS</span>
+    </a>
+    <h1>Código de acceso</h1>
+    <p>Comparte este código con tu visitante para que lo presente en portería.</p>
+  </header>
+
+  @if (cargando()) {
+    <section class="card-qr status-box">
+      <p>Consultando autorización de visita...</p>
+    </section>
+  }
+
+  @if (errorCarga() && !cargando()) {
+    <section class="card-qr status-box status-box--error">
+      <p>{{ errorCarga() }}</p>
+      <a routerLink="/modulo/visitas" class="btn-primario">Volver a Mis visitas</a>
+    </section>
+  }
+
+  @if (visita(); as v) {
+    <section class="card-qr">
+      <div class="qr-grid">
+
+        <div class="qr-visual-col">
+          @if (puedeMostrarQrActivo() && qrDataUrl()) {
+            <div class="qr-frame">
+              <img [src]="qrDataUrl()!" [alt]="'Código QR ' + v.codigoAcceso" />
+            </div>
+          } @else {
+            <div class="qr-disabled-box" aria-label="Código QR no disponible">
+              <div class="qr-pattern" aria-hidden="true"></div>
+              <span class="qr-disabled-pill">
+                {{ estadoVisual() === 'VIGENTE' ? 'PENDIENTE DE GENERAR' : 'NO DISPONIBLE' }}
+              </span>
+            </div>
+          }
+        </div>
+
+        <div class="qr-info-col">
+          <div class="info-head">
+            <div>
+              <span class="aut-codigo">{{ v.codigo }}</span>
+              <h2>{{ v.nombreVisitante }}</h2>
+              <p class="aut-sub">{{ subtituloVisita() }}</p>
+            </div>
+
+            <span
+              class="badge-estado"
+              [class.badge-estado--vigente]="estadoVisual() === 'VIGENTE'"
+              [class.badge-estado--programada]="estadoVisual() === 'PROGRAMADA'"
+              [class.badge-estado--usada]="estadoVisual() === 'USADA'"
+              [class.badge-estado--vencida]="estadoVisual() === 'VENCIDA'"
+            >
+              {{ estadoVisual() }}
+            </span>
+          </div>
+
+          @if (estadoVisual() === 'VIGENTE' && v.codigoAcceso) {
+            <div class="codigo-box">
+              <div>
+                <span class="codigo-lbl">CÓDIGO</span>
+                <strong class="codigo-val">{{ v.codigoAcceso }}</strong>
+              </div>
+              <button type="button" class="btn-copiar" (click)="copiarCodigo()">
+                {{ copiado() ? 'COPIADO ✓' : 'COPIAR' }}
+              </button>
+            </div>
+
+            <div class="vigencia-cols">
+              <div>
+                <span class="col-lbl">VÁLIDO DESDE</span>
+                <strong>{{ formatearFecha(v.vigenteDesde) }}</strong>
+              </div>
+              <div>
+                <span class="col-lbl">VÁLIDO HASTA</span>
+                <strong>{{ formatearFecha(v.vigenteHasta) }}</strong>
+              </div>
+              <div>
+                <span class="col-lbl">USOS</span>
+                <strong>1 solo acceso</strong>
+              </div>
+            </div>
+
+            <div class="aviso-regla">
+              El código expira al finalizar la vigencia o después de usarse una vez en portería.
+            </div>
+
+            @if (avisoAccion()) {
+              <p class="aviso-copia">{{ avisoAccion() }}</p>
+            }
+
+            <div class="qr-actions">
+              <button type="button" class="btn-primario" (click)="compartirCodigo()">
+                COMPARTIR
+              </button>
+              <button type="button" class="btn-secundario" (click)="descargarQr()" [disabled]="!qrDataUrl()">
+                DESCARGAR
+              </button>
+              <a routerLink="/modulo/visitas" class="btn-secundario">
+                VOLVER A MIS VISITAS
+              </a>
+            </div>
+
+          } @else if (estadoVisual() === 'VIGENTE' && !v.codigoAcceso) {
+            <div class="aviso-info">
+              <strong>Autorización vigente sin código generado</strong>
+              <p>Solicita el código temporal para que tu visitante pueda presentarlo en portería.</p>
+            </div>
+
+            @if (errorGeneracion()) {
+              <div class="caja-rechazo" role="alert">
+                <strong>No se pudo generar el código de acceso</strong>
+                <p>{{ errorGeneracion() }}</p>
+              </div>
+            }
+
+            <div class="vigencia-cols">
+              <div>
+                <span class="col-lbl">VÁLIDO DESDE</span>
+                <strong>{{ formatearFecha(v.vigenteDesde) }}</strong>
+              </div>
+              <div>
+                <span class="col-lbl">VÁLIDO HASTA</span>
+                <strong>{{ formatearFecha(v.vigenteHasta) }}</strong>
+              </div>
+              <div>
+                <span class="col-lbl">USOS</span>
+                <strong>1 solo acceso</strong>
+              </div>
+            </div>
+
+            <div class="qr-actions">
+              <button
+                type="button"
+                class="btn-primario"
+                [disabled]="generando()"
+                (click)="solicitarCodigo()"
+              >
+                {{ generando() ? 'GENERANDO CÓDIGO...' : 'GENERAR CÓDIGO QR' }}
+              </button>
+              <a routerLink="/modulo/visitas" class="btn-secundario">
+                VOLVER A MIS VISITAS
+              </a>
+            </div>
+
+          } @else {
+            <div class="caja-rechazo" role="alert">
+              @if (estadoVisual() === 'VENCIDA') {
+                <strong>No se generó un código de acceso</strong>
+                <p>
+                  @if (errorGeneracion()) {
+                    {{ errorGeneracion() }}
+                  } @else {
+                    La autorización venció el {{ fechaVencimientoTexto() }}. Un código para una autorización vencida no permitiría el ingreso, por eso no se genera.
+                  }
+                </p>
+              } @else if (estadoVisual() === 'USADA') {
+                <strong>Código ya utilizado</strong>
+                <p>
+                  Esta autorización ya registró su acceso en portería y no permite generar un nuevo código.
+                </p>
+              } @else {
+                <strong>Autorización programada (aún no vigente)</strong>
+                <p>
+                  @if (errorGeneracion()) {
+                    {{ errorGeneracion() }}
+                  } @else {
+                    El periodo de vigencia inicia el {{ fechaInicioTexto() }}. El código solo se genera dentro de la vigencia autorizada.
+                  }
+                </p>
+              }
+            </div>
+
+            <div class="vigencia-cols">
+              <div>
+                <span class="col-lbl">VIGENCIA</span>
+                <strong>{{ formatearFecha(v.vigenteDesde) }} → {{ formatearFecha(v.vigenteHasta) }}</strong>
+              </div>
+              <div>
+                <span class="col-lbl">ESTADO</span>
+                <strong>
+                  @if (estadoVisual() === 'VENCIDA') {
+                    Vencida · sin acceso vigente
+                  } @else if (estadoVisual() === 'USADA') {
+                    Usada · ingreso registrado
+                  } @else {
+                    Programada · pendiente de inicio
+                  }
+                </strong>
+              </div>
+            </div>
+
+            <div class="qr-actions">
+              @if (estadoVisual() === 'PROGRAMADA') {
+                <button
+                  type="button"
+                  class="btn-secundario"
+                  [disabled]="generando()"
+                  (click)="solicitarCodigo()"
+                >
+                  {{ generando() ? 'VALIDANDO...' : 'SOLICITAR CÓDIGO' }}
+                </button>
+              }
+              <a routerLink="/modulo/visitas/autorizar" class="btn-primario">
+                CREAR NUEVA AUTORIZACIÓN
+              </a>
+              <a routerLink="/modulo/visitas" class="btn-secundario">
+                VOLVER A MIS VISITAS
+              </a>
+            </div>
+          }
+        </div>
+
+      </div>
+    </section>
+  }
+
+</main>

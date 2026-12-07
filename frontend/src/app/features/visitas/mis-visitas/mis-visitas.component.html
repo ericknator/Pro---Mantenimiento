@@ -1,0 +1,155 @@
+<main class="visitas-layout">
+
+  <header class="page-top">
+    <a routerLink="/inicio" class="link-volver">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m15 18-6-6 6-6"/>
+      </svg>
+      <span>VOLVER AL INICIO</span>
+    </a>
+    <h1>Mis visitas</h1>
+    <p>Autorizaciones registradas para tu unidad y su vigencia.</p>
+  </header>
+
+  <section class="card-visitas">
+
+    <div class="card-bar">
+      <div class="card-bar__left">
+        <span class="label-eyebrow">MIS AUTORIZACIONES</span>
+        <span class="pill-count">
+          {{ visitas().length }} {{ visitas().length === 1 ? 'visita' : 'visitas' }}
+        </span>
+        <button
+          type="button"
+          class="btn-refresh"
+          (click)="cargarVisitas()"
+          [disabled]="cargando()"
+          title="Actualizar autorizaciones"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" [class.spinning]="cargando()">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 21h5v-5"/>
+          </svg>
+          <span>Actualizar</span>
+        </button>
+      </div>
+
+      <a routerLink="/modulo/visitas/autorizar" class="btn-autorizar">
+        + AUTORIZAR VISITA
+      </a>
+    </div>
+
+    <div class="card-filters">
+      <button
+        type="button"
+        class="filter-tab"
+        [class.filter-tab--active]="filtro() === 'todas'"
+        (click)="cambiarFiltro('todas')"
+      >
+        Todas ({{ visitas().length }})
+      </button>
+      <button
+        type="button"
+        class="filter-tab"
+        [class.filter-tab--active]="filtro() === 'vigentes'"
+        (click)="cambiarFiltro('vigentes')"
+      >
+        Vigentes ({{ vigentesCount() }})
+      </button>
+      <button
+        type="button"
+        class="filter-tab"
+        [class.filter-tab--active]="filtro() === 'programadas'"
+        (click)="cambiarFiltro('programadas')"
+      >
+        Programadas ({{ programadasCount() }})
+      </button>
+      <button
+        type="button"
+        class="filter-tab"
+        [class.filter-tab--active]="filtro() === 'vencidas'"
+        (click)="cambiarFiltro('vencidas')"
+      >
+        Vencidas ({{ vencidasCount() }})
+      </button>
+      <button
+        type="button"
+        class="filter-tab"
+        [class.filter-tab--active]="filtro() === 'usadas'"
+        (click)="cambiarFiltro('usadas')"
+      >
+        Usadas ({{ usadasCount() }})
+      </button>
+    </div>
+
+    @if (cargando()) {
+      <div class="status-msg">Cargando autorizaciones de visita...</div>
+    }
+
+    @if (error() && !cargando()) {
+      <div class="status-msg status-msg--error">
+        <p>{{ error() }}</p>
+        <button type="button" (click)="cargarVisitas()">Reintentar</button>
+      </div>
+    }
+
+    @if (!cargando() && !error()) {
+      @if (visitasFiltradas().length === 0) {
+        <div class="status-msg">
+          <p>No hay autorizaciones en esta categoría.</p>
+          <a routerLink="/modulo/visitas/autorizar">+ Registrar nueva autorización</a>
+        </div>
+      } @else {
+        <div class="visitas-rows">
+          @for (visita of visitasFiltradas(); track visita.id) {
+            <article
+              class="visita-row"
+              [class.visita-row--vigente]="estadoDe(visita) === 'VIGENTE'"
+              [class.visita-row--programada]="estadoDe(visita) === 'PROGRAMADA'"
+              [class.visita-row--usada]="estadoDe(visita) === 'USADA'"
+              [class.visita-row--vencida]="estadoDe(visita) === 'VENCIDA'"
+            >
+              <div class="visita-row__info">
+                <span class="visita-codigo">{{ visita.codigo }}</span>
+                <h3>{{ visita.nombreVisitante }}</h3>
+                <p>{{ subtituloVisita(visita) }}</p>
+              </div>
+
+              <div class="visita-row__vigencia">
+                <span class="vigencia-lbl">VIGENCIA</span>
+                <span class="vigencia-val">{{ rangoVigencia(visita) }}</span>
+              </div>
+
+              <div class="visita-row__acciones">
+                <span
+                  class="badge-estado"
+                  [class.badge-estado--vigente]="estadoDe(visita) === 'VIGENTE'"
+                  [class.badge-estado--programada]="estadoDe(visita) === 'PROGRAMADA'"
+                  [class.badge-estado--usada]="estadoDe(visita) === 'USADA'"
+                  [class.badge-estado--vencida]="estadoDe(visita) === 'VENCIDA'"
+                >
+                  {{ estadoDe(visita) }}
+                </span>
+
+                <a
+                  class="link-ver"
+                  [routerLink]="['/modulo/visitas', visita.id, 'qr']"
+                >
+                  {{ etiquetaAccion(visita) }}
+                </a>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    }
+
+    <p class="nota-pie">
+      Las autorizaciones vencidas o usadas no permiten generar un nuevo código de acceso.
+    </p>
+
+  </section>
+
+</main>

@@ -10,7 +10,8 @@ import { ADMIN_ALERTAS_ACTIONS } from './core/data/admin-alertas.data';
 const modulosPendientes: Route[] = [...NAV_ITEMS, NOTIFICACIONES_ITEM, ...MANTENIMIENTO_ACTIONS]
   .filter((i) =>
     i.route.startsWith('/modulo/') &&
-    i.route !== '/modulo/alertas'
+    i.route !== '/modulo/alertas' &&
+    i.route !== '/modulo/visitas'
   )
   .map((i) => ({
     path: i.route.substring(1),
@@ -337,6 +338,33 @@ export const routes: Routes = [
         title: 'Detalle de alerta',
         data: { titulo: 'Detalle de alerta', fondo: 'edificio', volver: '/modulo/alertas', volverTexto: 'Volver a Alertas' },
         loadComponent: () => import('./features/placeholder/placeholder.component').then((m) => m.PlaceholderComponent),
+      },
+      {
+        path: 'modulo/visitas',
+        pathMatch: 'full',
+        title: 'Mis visitas',
+        canActivate: [roleGuard],
+        data: { roles: ['residente'], menu: 'rail', fondo: 'terraza' },
+        loadComponent: () =>
+          import('./features/visitas/mis-visitas/mis-visitas.component').then((m) => m.MisVisitasComponent),
+      },
+      {
+        path: 'modulo/visitas/autorizar',
+        title: 'Autorizar visita',
+        canActivate: [roleGuard],
+        data: { roles: ['residente'], menu: 'rail', fondo: 'terraza' },
+        loadComponent: () =>
+          import('./features/visitas/autorizar/autorizar-visita.component').then((m) => m.AutorizarVisitaComponent),
+      },
+      {
+        path: 'modulo/visitas/:id/qr',
+        title: 'Código de acceso',
+        canActivate: [roleGuard],
+        data: { roles: ['residente'], menu: 'rail', fondo: 'terraza' },
+        loadComponent: () =>
+          import('./features/visitas/codigo-acceso/codigo-acceso-visita.component').then(
+            (m) => m.CodigoAccesoVisitaComponent
+          ),
       },
       ...modulosPendientes,
     ],
