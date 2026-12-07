@@ -128,9 +128,9 @@
                   [class.badge-estado--vigente]="estadoDe(visita) === 'VIGENTE'"
                   [class.badge-estado--programada]="estadoDe(visita) === 'PROGRAMADA'"
                   [class.badge-estado--usada]="estadoDe(visita) === 'USADA'"
-                  [class.badge-estado--vencida]="estadoDe(visita) === 'VENCIDA'"
+                  [class.badge-estado--vencida]="['VENCIDA', 'REVOCADA', 'CANCELADA', 'INVALIDA'].includes(estadoDe(visita))"
                 >
-                  {{ estadoDe(visita) }}
+                  {{ estadoDe(visita) === 'SIN_VERIFICAR' ? 'SIN VERIFICAR' : estadoDe(visita) }}
                 </span>
 
                 <a
@@ -153,3 +153,4 @@
   </section>
 
 </main>
+

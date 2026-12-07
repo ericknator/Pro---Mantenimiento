@@ -6,7 +6,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from './firebase.config';
 import { API_BASE_URL } from '../config/api.config';
 import { AuthService } from './auth.service';
-import { SolicitudAutorizacionVisita } from '../../shared/visitas/validacion-autorizacion';
+import { normalizarFechaHoraCivil, SolicitudAutorizacionVisita } from '../../shared/visitas/validacion-autorizacion';
 
 export interface TipoVisitaApi {
   id: number;
@@ -71,7 +71,8 @@ interface UsuarioUnidadApi {
   unidad?: UnidadVisitaApi | null;
 }
 
-export type EstadoVisualVisita = 'VIGENTE' | 'PROGRAMADA' | 'VENCIDA' | 'USADA';
+export type EstadoVisualVisita = 'VIGENTE' | 'PROGRAMADA' | 'VENCIDA' | 'USADA' |
+  'REVOCADA' | 'CANCELADA' | 'INVALIDA' | 'SIN_VERIFICAR';
 
 @Injectable({ providedIn: 'root' })
 export class VisitasService {
@@ -199,40 +200,24 @@ export class VisitasService {
     );
   }
 
-  clasificarEstado(visita: VisitaApi): EstadoVisualVisita {
-    const codigo = (visita.estadoVisita?.codigo ?? '').toUpperCase();
-
-    if (
-      codigo === 'INGRESADA' ||
-      codigo === 'USADA' ||
-      codigo === 'FINALIZADA' ||
-      codigo === 'COMPLETADA' ||
-      codigo === 'SALIDA'
-    ) {
-      return 'USADA';
+  clasificarEstado(visita: VisitaApi, fechaActual = this.ahoraLimaIso()): EstadoVisualVisita {
+    if (!Number.isSafeInteger(visita.id) || visita.id <= 0 || visita.estadoVisita?.activo === false) {
+      return 'SIN_VERIFICAR';
     }
+    const codigo = typeof visita.estadoVisita?.codigo === 'string' ? visita.estadoVisita.codigo.toUpperCase() : '';
+    if (['INGRESADA', 'USADA', 'FINALIZADA', 'COMPLETADA', 'SALIDA'].includes(codigo)) return 'USADA';
+    if (codigo === 'REVOCADA') return 'REVOCADA';
+    if (codigo === 'CANCELADA' || codigo === 'ANULADA') return 'CANCELADA';
+    if (codigo === 'INVALIDA') return 'INVALIDA';
+    if (codigo === 'VENCIDA') return 'VENCIDA';
+    if (codigo !== 'PREAUTORIZADA' || visita.estadoVisita?.esFinal) return 'SIN_VERIFICAR';
 
-    if (codigo === 'VENCIDA' || codigo === 'CANCELADA' || codigo === 'REVOCADA' || codigo === 'ANULADA') {
-      return 'VENCIDA';
-    }
-
-    const ahora = this.ahoraLimaIso();
+    const ahora = normalizarFechaHoraCivil(fechaActual);
     const desde = this.normalizarFechaIso(visita.vigenteDesde);
     const hasta = this.normalizarFechaIso(visita.vigenteHasta);
-
-    if (hasta && ahora >= hasta) {
-      return 'VENCIDA';
-    }
-
-    if (desde && ahora < desde) {
-      return 'PROGRAMADA';
-    }
-
-    if (codigo === 'PREAUTORIZADA') {
-      return 'VIGENTE';
-    }
-
-    return visita.estadoVisita?.esFinal ? 'USADA' : 'VIGENTE';
+    if (!ahora || !desde || !hasta || hasta <= desde) return 'SIN_VERIFICAR';
+    if (ahora >= hasta) return 'VENCIDA';
+    return ahora < desde ? 'PROGRAMADA' : 'VIGENTE';
   }
 
   formatearUnidad(unidad?: UnidadVisitaApi | null): string {
@@ -250,18 +235,21 @@ export class VisitasService {
       return '';
     }
     if (Array.isArray(valor)) {
-      const [anio, mes, dia, hora = 0, min = 0, seg = 0] = valor;
-      if (!anio || !mes || !dia) {
+      const [anio, mes, dia, hora = 0, min = 0, seg = 0, nanos = 0] = valor;
+      if (valor.length < 3 || valor.length > 7 || !valor.every(Number.isInteger) ||
+          nanos < 0 || nanos > 999_999_999) {
         return '';
       }
-      return `${String(anio).padStart(4, '0')}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}T${String(hora).padStart(2, '0')}:${String(min).padStart(2, '0')}:${String(seg).padStart(2, '0')}`;
+      const civil = `${String(anio).padStart(4, '0')}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}T${String(hora).padStart(2, '0')}:${String(min).padStart(2, '0')}:${String(seg).padStart(2, '0')}`;
+      return normalizarFechaHoraCivil(civil) ?? '';
     }
+    if (typeof valor !== 'string') return '';
     const limpio = valor.trim();
-    const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2}))?/.exec(limpio);
+    const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2})(?:\.\d{1,9})?)?$/.exec(limpio);
     if (match) {
-      return `${match[1]}T${match[2]}:${match[3] ?? '00'}`;
+      return normalizarFechaHoraCivil(`${match[1]}T${match[2]}:${match[3] ?? '00'}`) ?? '';
     }
-    return limpio;
+    return '';
   }
 
   formatearFechaHora(valor: string | number[] | null | undefined): string {
@@ -323,3 +311,4 @@ export class VisitasService {
     return error instanceof Error && error.message ? error.message : fallback;
   }
 }
+
