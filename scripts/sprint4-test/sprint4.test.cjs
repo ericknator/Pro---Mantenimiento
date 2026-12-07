@@ -6,6 +6,7 @@ const qa = createRequire(join(process.env.SPRINT4_QA_OUTDIR, 'entry.cjs'));
 qa('@angular/compiler');
 const { createEnvironmentInjector, runInInjectionContext } = qa('@angular/core');
 const { HttpErrorResponse } = qa('@angular/common/http');
+const { Router } = qa('@angular/router');
 const load = (path) => qa('./compiled/app/' + path + '.js');
 const { IndicadoresMantenimientoComponent } = load('features/administrador/mantenimiento/indicadores/indicadores-mantenimiento.component');
 const { IndicadoresMantenimientoService } = load('core/services/indicadores-mantenimiento.service');
@@ -15,6 +16,9 @@ const { crearFormularioAutorizacion, erroresAutorizacion, prepararAutorizacion, 
 const { EstadoQrVisitaComponent } = load('shared/visitas/estado-qr.component');
 const { ResultadoAccesoComponent } = load('shared/visitas/resultado-acceso.component');
 const { EstadoEventoVisitaComponent, estadoEventoVisita } = load('shared/visitas/estado-evento-visita.component');
+const { AutorizarVisitaComponent } = load('features/visitas/autorizar/autorizar-visita.component');
+const { VisitasService } = load('core/services/visitas.service');
+const { AuthService } = load('core/services/auth.service');
 const periodo = { desde: '2026-12-01', hasta: '2026-12-31' };
 const tick = () => new Promise(setImmediate);
 const diferido = () => {
@@ -153,7 +157,7 @@ test('PMS-312: un rango inválido no consulta el servicio', async () => {
   await c.consultar({ desde: '2026-12-30', hasta: '2026-12-01' }); assert.equal(llamadas, 0);
 });
 
-const visita = () => ({ nombreVisitante: '  Visitante de prueba  ', documentoVisitante: '  PAS-12345  ', observacion: '',
+const visita = () => ({ nombreVisitante: '  Visitante de prueba  ', documentoVisitante: '  01234567  ', observacion: '',
   unidadId: 4, tipoVisitaId: 1, vigenteDesde: '2026-12-05T08:00', vigenteHasta: '2026-12-05T20:00' });
 test('PMS-322: documento obligatorio por defecto conforme al servicio de registro', () => {
   assert.deepEqual(erroresAutorizacion(visita()), {});
@@ -173,11 +177,11 @@ test('PMS-322: rechaza fin anterior o igual al inicio según CHECK SQL y fechas 
   }
   assert.equal(normalizarFechaHoraCivil('2026-12-05T08:00'), '2026-12-05T08:00:00');
 });
-test('PMS-322: comprueba longitudes del esquema y no inventa restricciones de DNI', () => {
+test('PMS-322: comprueba longitudes del esquema y formato de DNI acordado', () => {
   const errores = erroresAutorizacion({ ...visita(), nombreVisitante: 'a'.repeat(151),
     documentoVisitante: 'a'.repeat(31), observacion: 'a'.repeat(501) });
   assert.equal(Object.keys(errores).length, 3);
-  assert.deepEqual(erroresAutorizacion({ ...visita(), documentoVisitante: 'PAS-12345' }), {});
+  assert.deepEqual(erroresAutorizacion({ ...visita(), documentoVisitante: '01234567' }), {});
 });
 test('PMS-322: el FormGroup bloquea datos inválidos y prepara cadenas sin espacios extremos', () => {
   const form = crearFormularioAutorizacion(); assert.equal(form.valid, false);
@@ -191,7 +195,7 @@ test('PMS-322: prepara el contrato real con referencias anidadas y sin campos as
   const entrada = { ...visita(), observacion: '  Entrega  ', id: 999,
     autorizadoPor: { id: 999 }, estadoVisita: { codigo: 'VIGENTE' }, codigoAcceso: 'no-enviar' };
   assert.deepEqual(prepararSolicitudAutorizacion(entrada), {
-    nombreVisitante: 'Visitante de prueba', documentoVisitante: 'PAS-12345', observacion: 'Entrega',
+    nombreVisitante: 'Visitante de prueba', documentoVisitante: '01234567', observacion: 'Entrega',
     unidad: { id: 4 }, tipoVisita: { id: 1 },
     vigenteDesde: '2026-12-05T08:00:00', vigenteHasta: '2026-12-05T20:00:00',
   });
@@ -201,6 +205,52 @@ test('PMS-322: no prepara una solicitud con documento vacío, unidad inválida o
     { ...visita(), vigenteHasta: '2026-12-05T07:59' }]) {
     assert.equal(prepararSolicitudAutorizacion(datos), null);
   }
+});
+
+test('PMS-322: exige 8 dígitos y conserva ceros iniciales en la solicitud', () => {
+  for (const dni of ['1234567', '123456789', '0123A567', '12.34567', '+1234567', '0123 567', '１２３４５６７８']) {
+    assert.ok(erroresAutorizacion({ ...visita(), documentoVisitante: dni }).documentoVisitante);
+    assert.equal(prepararSolicitudAutorizacion({ ...visita(), documentoVisitante: dni }), null);
+  }
+  assert.equal(prepararSolicitudAutorizacion(visita()).documentoVisitante, '01234567');
+});
+
+const fixtureAutorizacion = () => {
+  const solicitudes = [];
+  const injector = createEnvironmentInjector([
+    { provide: VisitasService, useValue: {
+      registrarVisita: async (datos) => { solicitudes.push(datos); return { id: 10, ...datos }; },
+    } },
+    { provide: AuthService, useValue: { usuario: () => null } },
+    { provide: Router, useValue: { navigate: async () => true } },
+  ]);
+  const component = runInInjectionContext(injector, () => new AutorizarVisitaComponent());
+  return { component, solicitudes, injector };
+};
+test('PMS-322: el campo filtra caracteres y exceso y envía el DNI como texto con cero inicial', async () => {
+  const { component: c, solicitudes, injector } = fixtureAutorizacion();
+  try {
+    c.form.setValue(visita());
+    const entrada = { value: '0a123456789' };
+    c.actualizarDni({ target: entrada });
+    assert.equal(entrada.value, '01234567');
+    assert.equal(c.form.controls.documentoVisitante.value, '01234567');
+    await c.registrar();
+    assert.equal(solicitudes.length, 1);
+    assert.equal(solicitudes[0].documentoVisitante, '01234567');
+    assert.equal(typeof solicitudes[0].documentoVisitante, 'string');
+  } finally { injector.destroy(); }
+});
+test('PMS-322: registrar no llama al servicio si el DNI se altera a un formato inválido', async () => {
+  const { component: c, solicitudes, injector } = fixtureAutorizacion();
+  try {
+    for (const dni of ['', '1234567', '123456789', 'AB123456']) {
+      c.form.setValue({ ...visita(), documentoVisitante: dni });
+      await c.registrar();
+      assert.equal(solicitudes.length, 0);
+      assert.equal(c.creada(), null);
+    }
+  } finally { injector.destroy(); }
 });
 
 test('PMS-327: vencida, revocada, usada y estado desconocido no habilitan solicitud', () => {
@@ -249,3 +299,4 @@ test('PMS-338: la hora se conserva y la carga o error no anuncian confirmación 
   c.cargando = true; assert.equal(c.titulo, 'Consultando movimiento');
   c.cargando = false; c.error = true; assert.equal(c.titulo, 'Movimiento no verificado');
 });
+

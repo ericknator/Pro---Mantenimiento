@@ -13,6 +13,7 @@ function ejecutar(args, env = process.env) {
 try {
   symlinkSync(join(frontend, 'node_modules'), join(out, 'node_modules'), 'dir');
   const files = [
+    'app/features/visitas/autorizar/autorizar-visita.component.ts',
     'app/features/administrador/mantenimiento/indicadores/indicadores-mantenimiento.component.ts',
     'app/shared/filtro-periodo/filtro-periodo.component.ts',
     'app/shared/costos/consulta-costos-periodo.component.ts',

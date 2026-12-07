@@ -46,14 +46,19 @@
           <div class="form-row-2">
             <div class="form-section">
               <label class="form-label" for="documentoInput">
-                Documento de identidad <span>*</span>
+                DNI del visitante <span>*</span>
               </label>
               <input
                 id="documentoInput"
                 type="text"
+                inputmode="numeric"
+                minlength="8"
+                maxlength="8"
+                pattern="[0-9]{8}"
                 class="form-control"
                 formControlName="documentoVisitante"
-                placeholder="Ej: 45871236"
+                placeholder="Ej: 01234567"
+                (input)="actualizarDni($event)"
                 [class.form-control--error]="mostrarError('documentoVisitante')"
               />
               @if (mostrarError('documentoVisitante'); as errMsg) {
@@ -282,3 +287,4 @@
   }
 
 </main>
+
