@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   EstadoVisualVisita,
@@ -15,8 +15,11 @@ type FiltroVisita = 'todas' | 'vigentes' | 'programadas' | 'vencidas' | 'usadas'
   templateUrl: './mis-visitas.component.html',
   styleUrl: './mis-visitas.component.scss',
 })
-export class MisVisitasComponent implements OnInit {
+export class MisVisitasComponent implements OnInit, OnDestroy {
   private readonly visitasService = inject(VisitasService);
+  private reloj: ReturnType<typeof setInterval> | null = null;
+  private destruido = false;
+  readonly ahora = signal(this.visitasService.ahoraLimaIso());
 
   readonly visitas = signal<VisitaApi[]>([]);
   readonly cargando = signal(false);
@@ -58,7 +61,17 @@ export class MisVisitasComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.reloj = setInterval(() => this.actualizarReloj(), 1000);
     void this.cargarVisitas();
+  }
+
+  ngOnDestroy(): void {
+    this.destruido = true;
+    if (this.reloj !== null) clearInterval(this.reloj);
+  }
+
+  actualizarReloj(): void {
+    if (!this.destruido) this.ahora.set(this.visitasService.ahoraLimaIso());
   }
 
   cambiarFiltro(f: FiltroVisita): void {
@@ -66,7 +79,7 @@ export class MisVisitasComponent implements OnInit {
   }
 
   async cargarVisitas(): Promise<void> {
-    if (this.cargando()) {
+    if (this.cargando() || this.destruido) {
       return;
     }
 
@@ -75,19 +88,22 @@ export class MisVisitasComponent implements OnInit {
 
     try {
       const lista = await this.visitasService.obtenerMisVisitas();
+      if (this.destruido) return;
+      this.actualizarReloj();
       this.visitas.set(lista);
     } catch (err: unknown) {
+      if (this.destruido) return;
       this.visitas.set([]);
       this.error.set(
         this.visitasService.extraerMensajeError(err, 'No se pudieron cargar tus visitas autorizadas.')
       );
     } finally {
-      this.cargando.set(false);
+      if (!this.destruido) this.cargando.set(false);
     }
   }
 
   estadoDe(visita: VisitaApi): EstadoVisualVisita {
-    return this.visitasService.clasificarEstado(visita);
+    return this.visitasService.clasificarEstado(visita, this.ahora());
   }
 
   rangoVigencia(visita: VisitaApi): string {
@@ -110,3 +126,4 @@ export class MisVisitasComponent implements OnInit {
     return 'VER DETALLE ›';
   }
 }
+

@@ -24,6 +24,12 @@
     </section>
   }
 
+  @if (errorGeneracion() && !cargando()) {
+    <section class="card-qr status-box status-box--error" role="alert">
+      <p>{{ errorGeneracion() }}</p>
+    </section>
+  }
+
   @if (visita(); as v) {
     <section class="card-qr">
       <div class="qr-grid">
@@ -56,13 +62,13 @@
               [class.badge-estado--vigente]="estadoVisual() === 'VIGENTE'"
               [class.badge-estado--programada]="estadoVisual() === 'PROGRAMADA'"
               [class.badge-estado--usada]="estadoVisual() === 'USADA'"
-              [class.badge-estado--vencida]="estadoVisual() === 'VENCIDA'"
+              [class.badge-estado--vencida]="['VENCIDA', 'REVOCADA', 'CANCELADA', 'INVALIDA'].includes(estadoVisual() || '')"
             >
-              {{ estadoVisual() }}
+              {{ estadoEtiqueta() }}
             </span>
           </div>
 
-          @if (estadoVisual() === 'VIGENTE' && v.codigoAcceso) {
+          @if (puedeMostrarQrActivo()) {
             <div class="codigo-box">
               <div>
                 <span class="codigo-lbl">CÓDIGO</span>
@@ -83,13 +89,13 @@
                 <strong>{{ formatearFecha(v.vigenteHasta) }}</strong>
               </div>
               <div>
-                <span class="col-lbl">USOS</span>
-                <strong>1 solo acceso</strong>
+                <span class="col-lbl">VALIDEZ</span>
+                <strong>Periodo autorizado</strong>
               </div>
             </div>
 
             <div class="aviso-regla">
-              El código expira al finalizar la vigencia o después de usarse una vez en portería.
+              La vigencia del código se limita al periodo autorizado. Portería debe validar el acceso.
             </div>
 
             @if (avisoAccion()) {
@@ -108,18 +114,11 @@
               </a>
             </div>
 
-          } @else if (estadoVisual() === 'VIGENTE' && !v.codigoAcceso) {
+          } @else if (estadoVisual() === 'VIGENTE') {
             <div class="aviso-info">
-              <strong>Autorización vigente sin código generado</strong>
+              <strong>Autorización vigente: solicita la confirmación del código</strong>
               <p>Solicita el código temporal para que tu visitante pueda presentarlo en portería.</p>
             </div>
-
-            @if (errorGeneracion()) {
-              <div class="caja-rechazo" role="alert">
-                <strong>No se pudo generar el código de acceso</strong>
-                <p>{{ errorGeneracion() }}</p>
-              </div>
-            }
 
             <div class="vigencia-cols">
               <div>
@@ -131,8 +130,8 @@
                 <strong>{{ formatearFecha(v.vigenteHasta) }}</strong>
               </div>
               <div>
-                <span class="col-lbl">USOS</span>
-                <strong>1 solo acceso</strong>
+                <span class="col-lbl">VALIDEZ</span>
+                <strong>Periodo autorizado</strong>
               </div>
             </div>
 
@@ -140,7 +139,7 @@
               <button
                 type="button"
                 class="btn-primario"
-                [disabled]="generando()"
+                [disabled]="!puedeSolicitarCodigo()"
                 (click)="solicitarCodigo()"
               >
                 {{ generando() ? 'GENERANDO CÓDIGO...' : 'GENERAR CÓDIGO QR' }}
@@ -151,30 +150,12 @@
             </div>
 
           } @else {
-            <div class="caja-rechazo" role="alert">
-              @if (estadoVisual() === 'VENCIDA') {
-                <strong>No se generó un código de acceso</strong>
-                <p>
-                  @if (errorGeneracion()) {
-                    {{ errorGeneracion() }}
-                  } @else {
-                    La autorización venció el {{ fechaVencimientoTexto() }}. Un código para una autorización vencida no permitiría el ingreso, por eso no se genera.
-                  }
-                </p>
-              } @else if (estadoVisual() === 'USADA') {
-                <strong>Código ya utilizado</strong>
-                <p>
-                  Esta autorización ya registró su acceso en portería y no permite generar un nuevo código.
-                </p>
-              } @else {
-                <strong>Autorización programada (aún no vigente)</strong>
-                <p>
-                  @if (errorGeneracion()) {
-                    {{ errorGeneracion() }}
-                  } @else {
-                    El periodo de vigencia inicia el {{ fechaInicioTexto() }}. El código solo se genera dentro de la vigencia autorizada.
-                  }
-                </p>
+            <div class="caja-rechazo">
+              <app-estado-qr-visita [estado]="estadoVisual()" />
+              @if (estadoVisual() === 'PROGRAMADA') {
+                <p>El periodo inicia el {{ fechaInicioTexto() }}.</p>
+              } @else if (estadoVisual() === 'VENCIDA') {
+                <p>El periodo finalizó el {{ fechaVencimientoTexto() }}.</p>
               }
             </div>
 
@@ -186,28 +167,15 @@
               <div>
                 <span class="col-lbl">ESTADO</span>
                 <strong>
-                  @if (estadoVisual() === 'VENCIDA') {
-                    Vencida · sin acceso vigente
-                  } @else if (estadoVisual() === 'USADA') {
-                    Usada · ingreso registrado
-                  } @else {
-                    Programada · pendiente de inicio
-                  }
+                  {{ estadoEtiqueta() }}
                 </strong>
               </div>
             </div>
 
             <div class="qr-actions">
-              @if (estadoVisual() === 'PROGRAMADA') {
-                <button
-                  type="button"
-                  class="btn-secundario"
-                  [disabled]="generando()"
-                  (click)="solicitarCodigo()"
-                >
-                  {{ generando() ? 'VALIDANDO...' : 'SOLICITAR CÓDIGO' }}
-                </button>
-              }
+              <button type="button" class="btn-secundario" (click)="actualizarAutorizacion()" [disabled]="cargando()">
+                ACTUALIZAR AUTORIZACIÓN
+              </button>
               <a routerLink="/modulo/visitas/autorizar" class="btn-primario">
                 CREAR NUEVA AUTORIZACIÓN
               </a>
@@ -223,3 +191,4 @@
   }
 
 </main>
+

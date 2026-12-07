@@ -6,7 +6,7 @@ const qa = createRequire(join(process.env.SPRINT4_QA_OUTDIR, 'entry.cjs'));
 qa('@angular/compiler');
 const { createEnvironmentInjector, runInInjectionContext } = qa('@angular/core');
 const { HttpErrorResponse } = qa('@angular/common/http');
-const { Router } = qa('@angular/router');
+const { Router, ActivatedRoute } = qa('@angular/router');
 const load = (path) => qa('./compiled/app/' + path + '.js');
 const { IndicadoresMantenimientoComponent } = load('features/administrador/mantenimiento/indicadores/indicadores-mantenimiento.component');
 const { IndicadoresMantenimientoService } = load('core/services/indicadores-mantenimiento.service');
@@ -19,6 +19,18 @@ const { EstadoEventoVisitaComponent, estadoEventoVisita } = load('shared/visitas
 const { AutorizarVisitaComponent } = load('features/visitas/autorizar/autorizar-visita.component');
 const { VisitasService } = load('core/services/visitas.service');
 const { AuthService } = load('core/services/auth.service');
+// Solo en pruebas: imagen controlada para comprobar vigencia y respuestas atrasadas.
+const Module = require('node:module');
+const cargaOriginal = Module._load;
+const rendererQr = { toDataURL: async (texto) => 'data:image/png;base64,' + Buffer.from(texto).toString('base64') };
+let CodigoAccesoVisitaComponent;
+try {
+  Module._load = function (request, ...args) {
+    return request === 'qrcode' ? rendererQr : cargaOriginal.call(this, request, ...args);
+  };
+  ({ CodigoAccesoVisitaComponent } = load('features/visitas/codigo-acceso/codigo-acceso-visita.component'));
+} finally { Module._load = cargaOriginal; }
+const { MisVisitasComponent } = load('features/visitas/mis-visitas/mis-visitas.component');
 const periodo = { desde: '2026-12-01', hasta: '2026-12-31' };
 const tick = () => new Promise(setImmediate);
 const diferido = () => {
@@ -299,4 +311,252 @@ test('PMS-338: la hora se conserva y la carga o error no anuncian confirmación 
   c.cargando = true; assert.equal(c.titulo, 'Consultando movimiento');
   c.cargando = false; c.error = true; assert.equal(c.titulo, 'Movimiento no verificado');
 });
+
+const visitaQr = (cambios = {}) => ({
+  id: 1, codigo: 'VIS-FIXTURE', nombreVisitante: 'Fixture controlado',
+  documentoVisitante: '01234567', vigenteDesde: '2026-12-07T15:00:00',
+  vigenteHasta: '2026-12-07T17:00:00',
+  estadoVisita: { codigo: 'PREAUTORIZADA' }, codigoAcceso: null, ...cambios,
+});
+const servicioEstadoQr = () => Object.create(VisitasService.prototype);
+const fixtureQr = (opciones = {}) => {
+  let hora = '2026-12-07T16:00:00';
+  const consultas = [], solicitudes = [];
+  const service = servicioEstadoQr();
+  service.ahoraLimaIso = () => hora;
+  service.obtenerVisitaPorId = async (id) => {
+    consultas.push(id);
+    return opciones.obtener ? opciones.obtener(id) : visitaQr({ id });
+  };
+  service.generarCodigoAcceso = async (id) => {
+    solicitudes.push(id);
+    return opciones.generar ? opciones.generar(id) : visitaQr({ id, codigoAcceso: 'VIS-TEST-0001' });
+  };
+  service.obtenerMisVisitas = async () => [visitaQr()];
+  rendererQr.toDataURL = opciones.render ?? (async (texto) => 'data:image/png;base64,' + Buffer.from(texto).toString('base64'));
+  const injector = createEnvironmentInjector([
+    { provide: VisitasService, useValue: service },
+    { provide: ActivatedRoute, useValue: { snapshot: {
+      paramMap: { get: () => '1' }, queryParamMap: { get: () => null },
+    } } },
+  ]);
+  const c = runInInjectionContext(injector, () => new CodigoAccesoVisitaComponent());
+  return { c, service, injector, consultas, solicitudes, hora: (valor) => { hora = valor; },
+    cerrar: () => { c.ngOnDestroy(); injector.destroy(); } };
+};
+
+test('PMS-327: conserva motivos de revocación, cancelación y uso', () => {
+  const service = servicioEstadoQr();
+  for (const [codigo, esperado] of [['REVOCADA', 'REVOCADA'], ['CANCELADA', 'CANCELADA'],
+    ['ANULADA', 'CANCELADA'], ['USADA', 'USADA'], ['INGRESADA', 'USADA'], ['INVALIDA', 'INVALIDA']]) {
+    assert.equal(service.clasificarEstado(visitaQr({ estadoVisita: { codigo } }), '2026-12-07T16:00:00'), esperado);
+  }
+});
+test('PMS-327: estados desconocidos, datos ausentes y fechas imposibles quedan sin verificar', () => {
+  const service = servicioEstadoQr();
+  for (const cambios of [{ estadoVisita: null }, { estadoVisita: { codigo: 'DESCONOCIDO' } },
+    { estadoVisita: { codigo: 'constructor' } }, { vigenteDesde: '' }, { vigenteHasta: '' },
+    { vigenteHasta: '2026-99-99T20:00:00' }, { vigenteDesde: '2026-02-30T10:00:00' },
+    { vigenteHasta: '2026-12-07T14:00:00' }, { id: 0 },
+    { estadoVisita: { codigo: 'PREAUTORIZADA', esFinal: true } }]) {
+    assert.equal(service.clasificarEstado(visitaQr(cambios), '2026-12-07T16:00:00'), 'SIN_VERIFICAR');
+  }
+});
+test('PMS-327: inicio inclusivo, fin exclusivo y normalización civil estricta', () => {
+  const service = servicioEstadoQr();
+  assert.equal(service.clasificarEstado(visitaQr(), '2026-12-07T14:59:59'), 'PROGRAMADA');
+  assert.equal(service.clasificarEstado(visitaQr(), '2026-12-07T15:00:00'), 'VIGENTE');
+  assert.equal(service.clasificarEstado(visitaQr(), '2026-12-07T17:00:00'), 'VENCIDA');
+  assert.equal(service.normalizarFechaIso([2026, 12, 7, 16, 5, 30, 123456789]), '2026-12-07T16:05:30');
+  assert.equal(service.normalizarFechaIso('2026-12-07T16:05:30.123456789'), '2026-12-07T16:05:30');
+  for (const fecha of [[2026, 2, 30], [2026, 12, 7, 24], '2026-12-07T16:05:30Z', '2026-12-07T16:05:30texto']) {
+    assert.equal(service.normalizarFechaIso(fecha), '');
+  }
+});
+test('PMS-327: la pantalla no solicita códigos ni habilita QR para estados no vigentes', async () => {
+  const f = fixtureQr();
+  try {
+    for (const codigo of ['REVOCADA', 'CANCELADA', 'USADA', 'INVALIDA', 'DESCONOCIDO']) {
+      f.c.visita.set(visitaQr({ estadoVisita: { codigo }, codigoAcceso: 'VIS-ANTERIOR' }));
+      f.c.qrDataUrl.set('imagen-anterior');
+      await f.c.solicitarCodigo();
+      assert.equal(f.c.puedeMostrarQrActivo(), false);
+    }
+    f.hora('2026-12-07T14:00:00');
+    f.c.visita.set(visitaQr());
+    await f.c.solicitarCodigo();
+    assert.equal(f.c.estadoVisual(), 'PROGRAMADA');
+    assert.equal(f.solicitudes.length, 0);
+  } finally { f.cerrar(); }
+});
+test('PMS-327: muestra el código después de confirmar la respuesta del servidor', async () => {
+  const f = fixtureQr();
+  try {
+    await f.c.cargarDetalle(1);
+    await f.c.solicitarCodigo();
+    assert.deepEqual(f.solicitudes, [1]);
+    assert.equal(f.c.visita().codigoAcceso, 'VIS-TEST-0001');
+    assert.equal(f.c.puedeMostrarQrActivo(), true);
+    assert.equal(f.c.errorGeneracion(), null);
+  } finally { f.cerrar(); }
+});
+test('PMS-327: un HTTP 500 oculta el QR anterior y permite reintentar sin inventar el motivo', async () => {
+  let falla = true;
+  const f = fixtureQr({ obtener: async () => visitaQr({ codigoAcceso: 'VIS-ANTERIOR' }),
+    generar: async () => {
+      if (falla) throw new HttpErrorResponse({ status: 500, error: { error: 'Internal Server Error' } });
+      return visitaQr({ codigoAcceso: 'VIS-NUEVO' });
+    } });
+  try {
+    await f.c.cargarDetalle(1);
+    assert.equal(f.c.puedeMostrarQrActivo(), true);
+    await f.c.solicitarCodigo();
+    assert.equal(f.c.qrDataUrl(), null);
+    assert.equal(f.c.puedeMostrarQrActivo(), false);
+    assert.match(f.c.errorGeneracion(), /servidor/);
+    assert.doesNotMatch(f.c.errorGeneracion(), /venci|revocad/i);
+    falla = false; await f.c.solicitarCodigo();
+    assert.equal(f.c.puedeMostrarQrActivo(), true);
+  } finally { f.cerrar(); }
+});
+test('PMS-327: una respuesta de otra visita o sin código no habilita la imagen', async () => {
+  for (const respuesta of [visitaQr({ id: 2, codigoAcceso: 'VIS-AJENO' }), visitaQr(), null]) {
+    const f = fixtureQr({ generar: async () => respuesta });
+    try {
+      await f.c.cargarDetalle(1); await f.c.solicitarCodigo();
+      assert.equal(f.c.puedeMostrarQrActivo(), false);
+      assert.equal(f.c.qrDataUrl(), null);
+      assert.ok(f.c.errorGeneracion());
+    } finally { f.cerrar(); }
+  }
+});
+test('PMS-327: una revocación recibida durante la generación bloquea el código', async () => {
+  const f = fixtureQr({ generar: async () => visitaQr({ codigoAcceso: 'VIS-REVOCADO', estadoVisita: { codigo: 'REVOCADA' } }) });
+  try {
+    await f.c.cargarDetalle(1); await f.c.solicitarCodigo();
+    assert.equal(f.c.estadoVisual(), 'REVOCADA');
+    assert.equal(f.c.qrDataUrl(), null);
+    assert.equal(f.c.puedeSolicitarCodigo(), false);
+    const mensaje = new EstadoQrVisitaComponent(); mensaje.estado = f.c.estadoVisual();
+    assert.match(mensaje.mensaje, /revocada/);
+    assert.doesNotMatch(mensaje.mensaje, /venci/);
+  } finally { f.cerrar(); }
+});
+test('PMS-327: una consulta antigua no sustituye la visita actual ni su error', async () => {
+  const anterior = diferido();
+  const f = fixtureQr({ obtener: (id) => id === 1 ? anterior.promise : Promise.resolve(visitaQr({ id })) });
+  try {
+    const p = f.c.cargarDetalle(1); await f.c.cargarDetalle(2);
+    anterior.reject(new Error('Fallo de consulta anterior')); await p;
+    assert.equal(f.c.visita().id, 2);
+    assert.equal(f.c.errorCarga(), null);
+  } finally { f.cerrar(); }
+});
+test('PMS-327: una imagen atrasada no reaparece al consultar otra autorización', async () => {
+  const anterior = diferido();
+  const f = fixtureQr({ obtener: async (id) => visitaQr({ id, codigoAcceso: 'VIS-' + id }),
+    render: (texto) => texto === 'VIS-1' ? anterior.promise : Promise.resolve('imagen-visita-2') });
+  try {
+    const p = f.c.cargarDetalle(1); await tick();
+    await f.c.cargarDetalle(2);
+    anterior.resolve('imagen-visita-1'); await p;
+    assert.equal(f.c.visita().id, 2);
+    assert.equal(f.c.qrDataUrl(), 'imagen-visita-2');
+  } finally { f.cerrar(); }
+});
+test('PMS-327: si vence mientras se representa la imagen no aparece un QR activo', async () => {
+  const imagen = diferido();
+  const f = fixtureQr({ obtener: async () => visitaQr({ codigoAcceso: 'VIS-PRUEBA' }), render: () => imagen.promise });
+  try {
+    const p = f.c.cargarDetalle(1); await tick();
+    f.hora('2026-12-07T17:00:00');
+    imagen.resolve('imagen-tardia'); await p;
+    assert.equal(f.c.estadoVisual(), 'VENCIDA');
+    assert.equal(f.c.qrDataUrl(), null);
+  } finally { f.cerrar(); }
+});
+test('PMS-327: el vencimiento actualiza la pantalla y bloquea copiar, compartir y descargar', async () => {
+  const f = fixtureQr({ obtener: async () => visitaQr({ codigoAcceso: 'VIS-PRUEBA' }) });
+  try {
+    await f.c.cargarDetalle(1); assert.equal(f.c.puedeMostrarQrActivo(), true);
+    f.hora('2026-12-07T17:00:00');
+    f.c.actualizarReloj();
+    assert.equal(f.c.estadoVisual(), 'VENCIDA');
+    assert.equal(f.c.puedeMostrarQrActivo(), false);
+    assert.equal(f.c.qrDataUrl(), null);
+    // No hay navigator/document en estas pruebas: llegar a esas acciones fallaría.
+    await f.c.copiarCodigo(); await f.c.compartirCodigo(); f.c.descargarQr();
+    assert.equal(f.c.copiado(), false);
+  } finally { f.cerrar(); }
+});
+test('PMS-327: destruir la pantalla descarta la consulta pendiente y limpia su reloj', async () => {
+  const consulta = diferido();
+  const f = fixtureQr({ obtener: () => consulta.promise });
+  try {
+    f.c.ngOnInit();
+    f.c.ngOnDestroy();
+    consulta.resolve(visitaQr({ codigoAcceso: 'VIS-TARDIO' })); await tick();
+    assert.equal(f.c.visita(), null);
+    assert.equal(f.c.qrDataUrl(), null);
+  } finally { f.cerrar(); }
+});
+test('PMS-327: la generación automática solo consulta cuando ya cargó una visita vigente', async () => {
+  const f = fixtureQr();
+  try {
+    await f.c.cargarDetalle(1, true);
+    assert.deepEqual(f.solicitudes, [1]);
+    assert.equal(f.c.puedeMostrarQrActivo(), true);
+    f.hora('2026-12-07T14:00:00');
+    await f.c.cargarDetalle(1, true);
+    assert.deepEqual(f.solicitudes, [1]);
+  } finally { f.cerrar(); }
+});
+test('PMS-327: Mis visitas recalcula filtros y contadores cuando cambia la vigencia', async () => {
+  const f = fixtureQr();
+  const c = runInInjectionContext(f.injector, () => new MisVisitasComponent());
+  try {
+    c.visitas.set([visitaQr()]);
+    c.cambiarFiltro('vigentes');
+    assert.equal(c.vigentesCount(), 1); assert.equal(c.visitasFiltradas().length, 1);
+    f.hora('2026-12-07T17:00:00'); c.actualizarReloj();
+    assert.equal(c.vigentesCount(), 0); assert.equal(c.vencidasCount(), 1);
+    assert.equal(c.visitasFiltradas().length, 0);
+  } finally { c.ngOnDestroy(); f.cerrar(); }
+});
+
+test('PMS-327: una solicitud en curso bloquea el doble envío y oculta el código anterior', async () => {
+  const pendiente = diferido();
+  const f = fixtureQr({ obtener: async () => visitaQr({ codigoAcceso: 'VIS-ANTERIOR' }), generar: () => pendiente.promise });
+  try {
+    await f.c.cargarDetalle(1);
+    const p = f.c.solicitarCodigo();
+    await f.c.solicitarCodigo();
+    assert.deepEqual(f.solicitudes, [1]);
+    assert.equal(f.c.puedeMostrarQrActivo(), false);
+    pendiente.resolve(visitaQr({ codigoAcceso: 'VIS-NUEVO' })); await p;
+    assert.equal(f.c.puedeMostrarQrActivo(), true);
+    assert.equal(f.c.visita().codigoAcceso, 'VIS-NUEVO');
+  } finally { f.cerrar(); }
+});
+test('PMS-327: una respuesta tardía del portapapeles no muestra un código de otra visita', async () => {
+  const pendiente = diferido();
+  const anterior = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true,
+    value: { clipboard: { writeText: () => pendiente.promise } } });
+  const f = fixtureQr({ obtener: async (id) => visitaQr({ id, codigoAcceso: 'VIS-' + id }) });
+  try {
+    await f.c.cargarDetalle(1);
+    const p = f.c.copiarCodigo();
+    await f.c.cargarDetalle(2);
+    pendiente.reject(new Error('Portapapeles no disponible')); await p;
+    assert.equal(f.c.avisoAccion(), null);
+    assert.equal(f.c.copiado(), false);
+  } finally {
+    f.cerrar();
+    if (anterior) Object.defineProperty(globalThis, 'navigator', anterior);
+    else delete globalThis.navigator;
+  }
+});
+
+
 
