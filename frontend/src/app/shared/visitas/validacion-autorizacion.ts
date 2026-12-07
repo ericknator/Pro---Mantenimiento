@@ -22,6 +22,11 @@ export interface SolicitudAutorizacionVisita {
   vigenteHasta: string;
 }
 
+/** DNI del piloto: conservar como texto para no perder ceros iniciales. */
+export function normalizarEntradaDni(valor: string): string {
+  return valor.replace(/[^0-9]/g, '').slice(0, 8);
+}
+
 /** LocalDateTime del contrato actual: conserva la hora civil, sin conversión a UTC. */
 export function normalizarFechaHoraCivil(valor: string): string | null {
   if (typeof valor !== 'string') return null;
@@ -37,8 +42,9 @@ export function erroresAutorizacion(
   const errores: Record<string, string> = {};
   if (!datos.nombreVisitante.trim()) errores['nombreVisitante'] = 'Ingresa el nombre del visitante.';
   else if (datos.nombreVisitante.trim().length > 150) errores['nombreVisitante'] = 'El nombre admite hasta 150 caracteres.';
-  if (exigirDocumento && !datos.documentoVisitante.trim()) errores['documentoVisitante'] = 'Ingresa el documento del visitante.';
-  else if (datos.documentoVisitante.trim().length > 30) errores['documentoVisitante'] = 'El documento admite hasta 30 caracteres.';
+  const dni = datos.documentoVisitante.trim();
+  if (exigirDocumento && !dni) errores['documentoVisitante'] = 'Ingresa el DNI del visitante.';
+  else if (dni && !/^[0-9]{8}$/.test(dni)) errores['documentoVisitante'] = 'El DNI debe tener exactamente 8 dígitos.';
   if (datos.observacion.trim().length > 500) errores['observacion'] = 'La observación admite hasta 500 caracteres.';
   if (!Number.isSafeInteger(datos.unidadId) || (datos.unidadId ?? 0) <= 0) errores['unidadId'] = 'Selecciona tu unidad autorizada.';
   if (!Number.isSafeInteger(datos.tipoVisitaId) || (datos.tipoVisitaId ?? 0) <= 0) errores['tipoVisitaId'] = 'Selecciona el tipo de visita.';
@@ -92,3 +98,4 @@ export function prepararSolicitudAutorizacion(datos: DatosAutorizacion): Solicit
     vigenteHasta: validos.vigenteHasta,
   };
 }
+

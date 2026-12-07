@@ -13,6 +13,7 @@ import {
   crearFormularioAutorizacion,
   DatosAutorizacion,
   erroresAutorizacion,
+  normalizarEntradaDni,
   normalizarFechaHoraCivil,
   prepararSolicitudAutorizacion,
 } from '../../../shared/visitas/validacion-autorizacion';
@@ -163,6 +164,16 @@ export class AutorizarVisitaComponent implements OnInit {
     }
   }
 
+  actualizarDni(evento: Event): void {
+    const entrada = evento.target as HTMLInputElement | null;
+    if (!entrada) return;
+    const dni = normalizarEntradaDni(entrada.value);
+    if (entrada.value !== dni) entrada.value = dni;
+    if (this.form.controls.documentoVisitante.value !== dni) {
+      this.form.controls.documentoVisitante.setValue(dni);
+    }
+  }
+
   mostrarError(campo: string): string | null {
     if (campo === 'vigenteHasta' && this.periodoInvalido()) {
       return 'La fecha de fin debe ser posterior al inicio.';
@@ -240,3 +251,4 @@ export class AutorizarVisitaComponent implements OnInit {
     return this.visitasService.formatearUnidad(visita.unidad);
   }
 }
+
