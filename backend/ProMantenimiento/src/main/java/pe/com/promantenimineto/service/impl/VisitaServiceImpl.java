@@ -149,4 +149,48 @@ public class VisitaServiceImpl implements VisitaService{
     }
     
     
+    @Override
+    @Transactional
+    public VisitaEntity generarCodigoAcceso(Long visitaId, Long usuarioId) {
+
+        // 1. Buscar la visita y verificar que pertenezca al residente
+        VisitaEntity visita = repositorio
+                .findDetalleByIdAndUsuario(visitaId, usuarioId)
+                .orElseThrow(() -> new RuntimeException( "No se encontró la visita o no tienes autorización para consultarla"));
+
+        // 2. Validar estado de la visita
+        if (visita.getEstadoVisita() == null || !"PREAUTORIZADA".equals(visita.getEstadoVisita().getCodigo())) {
+            throw new RuntimeException( "Solo se pueden generar códigos para visitas preautorizadas");
+        }
+
+        // 3. Validar periodo de vigencia
+        LocalDateTime ahora = LocalDateTime.now();
+        if (visita.getVigenteDesde() == null ||
+            visita.getVigenteHasta() == null ||
+            ahora.isBefore(visita.getVigenteDesde()) ||
+            !ahora.isBefore(visita.getVigenteHasta())) {
+
+            throw new RuntimeException( "La visita no se encuentra dentro de su periodo de vigencia");
+        }
+
+        // 4. Generar código de acceso
+        if (visita.getCodigoAcceso() == null ||
+            visita.getCodigoAcceso().isBlank()) {
+
+            String codigo = UUID.randomUUID()
+                    .toString()
+                    .replace("-", "")
+                    .substring(0, 8)
+                    .toUpperCase();
+
+            visita.setCodigoAcceso( "VIS-" + codigo.substring(0, 4) + "-" + codigo.substring(4, 8) );
+        }
+
+        // 5. Guardar y devolver la visita
+        visita.setActualizadoEn(ahora);
+
+        return repositorio.save(visita);
+    }
+    
+    
 }

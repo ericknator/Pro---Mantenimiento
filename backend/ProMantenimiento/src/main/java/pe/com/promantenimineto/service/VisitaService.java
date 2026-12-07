@@ -21,5 +21,7 @@ public interface VisitaService {
 	VisitaEntity delete(Long id);
 	
 	VisitaEntity enable(Long id);
+	
+	VisitaEntity generarCodigoAcceso(Long visitaId, Long usuarioId);
 
 }

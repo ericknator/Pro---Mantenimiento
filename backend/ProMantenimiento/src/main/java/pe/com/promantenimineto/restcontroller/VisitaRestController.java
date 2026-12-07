@@ -80,4 +80,16 @@ public class VisitaRestController {
 
 	    return servicio.findByAutorizadoPorId(usuario.getId());
 	}
+	
+	@PostMapping("/{id}/generar-codigo")
+	public VisitaEntity generarCodigoAcceso(@PathVariable Long id) {
+	    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+	    Object principal = authentication.getPrincipal();
+	    if (!(principal instanceof UsuarioPerfilEntity usuario)) {
+	        throw new RuntimeException("No se pudo identificar al usuario autenticado");
+	    }
+	    return servicio.generarCodigoAcceso(id, usuario.getId());
+	}
+	
+	
 }
