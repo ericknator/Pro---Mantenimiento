@@ -35,7 +35,7 @@ Solo una lista vacía confirmada se muestra como ausencia de actuaciones. Un fal
 - El repositorio de actuaciones consultado expone la última observación; no se encontró un endpoint para recuperar la lista de actuaciones de una alerta ni registrar una acción independiente sin transición. El `AccionAlertaEntity` encontrado está vacío.
 - Gean tiene PMS-284/285/286 en Listo en Jira. La revisión distingue ese estado registrado de la integración verificable: falta acordar/publicar la operación de consulta y el contrato de registro de la actuación para cerrar este flujo.
 
-Estas dependencias no impiden preparar el componente y sus pruebas, pero impiden declarar PMS-317 terminada. El PR permanece en borrador y no modifica la web pública. No se modificó backend, base de datos, configuración de producción, rutas ni dependencias.
+Estas dependencias no impiden preparar el componente y sus pruebas, pero impiden declarar PMS-317 terminada. Esta preparación puede incorporarse a main sin dar por terminado el flujo: no añade rutas ni conecta todavía el componente a las pantallas públicas. No se modificó backend, base de datos, configuración de producción, rutas ni dependencias.
 
 ## Verificación ejecutada
 
