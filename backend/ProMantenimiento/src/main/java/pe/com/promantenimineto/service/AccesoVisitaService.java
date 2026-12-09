@@ -19,5 +19,9 @@ public interface AccesoVisitaService {
 	AccesoVisitaEntity delete(Long id);
 	
 	AccesoVisitaEntity enable(Long id);
+	
+	// Buscar si el visitante tiene un ingreso pendiente de salida
+    AccesoVisitaEntity findIngresoActivo(Long visitaId);
+    
 
 }

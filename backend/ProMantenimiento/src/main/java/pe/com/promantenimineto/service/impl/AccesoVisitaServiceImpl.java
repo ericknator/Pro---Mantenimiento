@@ -54,4 +54,9 @@ public class AccesoVisitaServiceImpl implements AccesoVisitaService{
 		// TODO Auto-generated method stub
 		return null;
 	}
+	
+	@Override
+	public AccesoVisitaEntity findIngresoActivo(Long visitaId) {
+	    return repositorio.findIngresoActivo(visitaId).orElse(null);
+	}
 }

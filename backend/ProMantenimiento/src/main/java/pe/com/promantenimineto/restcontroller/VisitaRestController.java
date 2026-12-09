@@ -1,8 +1,10 @@
 package pe.com.promantenimineto.restcontroller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import pe.com.promantenimineto.entity.UsuarioPerfilEntity;
 import pe.com.promantenimineto.entity.VisitaEntity;
@@ -23,73 +26,141 @@ import pe.com.promantenimineto.service.VisitaService;
 @RequestMapping("/api/visita")
 public class VisitaRestController {
 
-	@Autowired
-	private VisitaService servicio;
-	
-	@GetMapping
-	public List<VisitaEntity> findAll(){
-		return servicio.findAll();
-	}
-	
-	@GetMapping("/custom")
-	public List<VisitaEntity> findAllCustom(){
-		return servicio.findAllCustom();
-	}
-	
-	@GetMapping("/{id}")
-	public VisitaEntity findById(@PathVariable Long id) {
-		return servicio.findById(id);
-	}
-	
-	@PostMapping
-	public VisitaEntity add(@RequestBody VisitaEntity obj) {
-	    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-	    Object principal = authentication.getPrincipal();
-	    if (!(principal instanceof UsuarioPerfilEntity usuario)) {
-	        throw new RuntimeException("No se pudo identificar al usuario autenticado");
-	    }
-	    return servicio.add(obj, usuario.getId());
-	}
-	
-	@PutMapping("{id}")
-	public VisitaEntity update(@RequestBody VisitaEntity obj, @PathVariable Long id) {
-		return servicio.update(obj, id);
-	}
-	
-	@DeleteMapping("{id}")
-	public VisitaEntity delete(@PathVariable Long id) {
-		return servicio.delete(id);
-	}
-	
-	@PatchMapping("{id}")
-	public VisitaEntity enable(@PathVariable Long id) {
-		return servicio.enable(id);
-	}
-	
-	@GetMapping("/mis-visitas")
-	public List<VisitaEntity> findMisVisitas() {
+    @Autowired
+    private VisitaService servicio;
 
-	    Authentication authentication =
-	            SecurityContextHolder.getContext().getAuthentication();
+    @GetMapping
+    public List<VisitaEntity> findAll() {
+        return servicio.findAll();
+    }
 
-	    Object principal = authentication.getPrincipal();
+    @GetMapping("/custom")
+    public List<VisitaEntity> findAllCustom() {
+        return servicio.findAllCustom();
+    }
 
-	    if (!(principal instanceof UsuarioPerfilEntity usuario)) {
-	        throw new RuntimeException("No se pudo identificar al usuario autenticado");
-	    }
+    @GetMapping("/{id}")
+    public VisitaEntity findById(@PathVariable Long id) {
+        return servicio.findById(id);
+    }
 
-	    return servicio.findByAutorizadoPorId(usuario.getId());
-	}
-	
-	@PostMapping("/{id}/generar-codigo")
-	public VisitaEntity generarCodigoAcceso(@PathVariable Long id) {
-	    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-	    Object principal = authentication.getPrincipal();
-	    if (!(principal instanceof UsuarioPerfilEntity usuario)) {
-	        throw new RuntimeException("No se pudo identificar al usuario autenticado");
-	    }
-	    return servicio.generarCodigoAcceso(id, usuario.getId());
-	}
-	
-	
+    @PostMapping
+    public VisitaEntity add(@RequestBody VisitaEntity obj) {
+        UsuarioPerfilEntity usuario = obtenerUsuarioAutenticado();
+        return servicio.add(obj, usuario.getId());
+    }
+
+    @PutMapping("/{id}")
+    public VisitaEntity update(
+        @RequestBody VisitaEntity obj,
+        @PathVariable Long id
+    ) {
+        return servicio.update(obj, id);
+    }
+
+    @DeleteMapping("/{id}")
+    public VisitaEntity delete(@PathVariable Long id) {
+        return servicio.delete(id);
+    }
+
+    @PatchMapping("/{id}")
+    public VisitaEntity enable(@PathVariable Long id) {
+        return servicio.enable(id);
+    }
+
+    @GetMapping("/mis-visitas")
+    public List<VisitaEntity> findMisVisitas() {
+        UsuarioPerfilEntity usuario = obtenerUsuarioAutenticado();
+        return servicio.findByAutorizadoPorId(usuario.getId());
+    }
+
+    @PostMapping("/{id}/generar-codigo")
+    public VisitaEntity generarCodigoAcceso(@PathVariable Long id) {
+        UsuarioPerfilEntity usuario = obtenerUsuarioAutenticado();
+        return servicio.generarCodigoAcceso(id, usuario.getId());
+    }
+    
+    @GetMapping("/esperadas-hoy")
+    public List<VisitaEntity> findVisitasEsperadasHoy() {
+
+        obtenerUsuarioAutenticado();
+
+        return servicio.findVisitasEsperadasHoy();
+    }
+
+    // =====================================================
+    // HU-ACC-03: VALIDAR ACCESO
+    // =====================================================
+
+    @PostMapping("/validar-acceso")
+    public Map<String, Object> validarAcceso(
+        @RequestBody Map<String, String> datos
+    ) {
+
+        UsuarioPerfilEntity portero = obtenerUsuarioAutenticado();
+
+        String identificador = datos.get("identificador");
+        String tipoIdentificador = datos.get("tipoIdentificador");
+
+        return servicio.validarAcceso(
+            identificador,
+            tipoIdentificador,
+            portero.getId()
+        );
+    }
+
+    // =====================================================
+    // HU-ACC-03: REGISTRAR INGRESO
+    // =====================================================
+
+    @PostMapping("/{id}/registrar-ingreso")
+    public VisitaEntity registrarIngreso( @PathVariable Long id, @RequestBody(required = false) Map<String, String> datos ) {
+        UsuarioPerfilEntity portero = obtenerUsuarioAutenticado();
+        String observacion = datos != null
+            ? datos.get("observacion")
+            : null;
+
+        return servicio.registrarIngreso( id, portero.getId(), observacion );
+    }
+    
+    @PostMapping("/{id}/registrar-salida")
+    public VisitaEntity registrarSalida(
+        @PathVariable Long id,
+        @RequestBody(required = false) Map<String, String> datos
+    ) {
+
+        UsuarioPerfilEntity portero = obtenerUsuarioAutenticado();
+
+        String observacion = datos != null
+            ? datos.get("observacion")
+            : null;
+
+        return servicio.registrarSalida(
+            id,
+            portero.getId(),
+            observacion
+        );
+    }
+    
+
+    // =====================================================
+    // OBTENER USUARIO AUTENTICADO
+    // =====================================================
+
+    private UsuarioPerfilEntity obtenerUsuarioAutenticado() {
+
+        Authentication authentication =
+            SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null ||
+            !(authentication.getPrincipal() instanceof UsuarioPerfilEntity usuario)) {
+
+            throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "No se pudo identificar al usuario autenticado"
+            );
+        }
+
+        return usuario;
+    }
 }
