@@ -25,6 +25,7 @@ try {
     'app/shared/visitas/estado-qr.component.ts',
     'app/shared/visitas/resultado-acceso.component.ts',
     'app/shared/visitas/estado-evento-visita.component.ts',
+    'app/shared/visitas/adaptadores-porteria.ts',
   ];
   const archivosExtra = [];
   const opcionesExtra = {};
