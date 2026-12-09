@@ -1,5 +1,7 @@
 package pe.com.promantenimineto.restcontroller;
 
+import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -163,4 +165,21 @@ public class VisitaRestController {
 
         return usuario;
     }
+    
+    
+    
+    @GetMapping("/debug-hora")
+    public Map<String, Object> debugHora() {
+
+        Map<String, Object> respuesta = new HashMap<>();
+
+        respuesta.put("horaBackend", LocalDateTime.now());
+        respuesta.put("zonaBackend",
+            java.time.ZoneId.systemDefault().toString());
+        respuesta.put("horaUTC", java.time.Instant.now());
+
+        return respuesta;
+    }
+    
+    
 }
