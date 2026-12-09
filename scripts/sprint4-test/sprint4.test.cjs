@@ -16,6 +16,7 @@ const { crearFormularioAutorizacion, erroresAutorizacion, prepararAutorizacion, 
 const { EstadoQrVisitaComponent } = load('shared/visitas/estado-qr.component');
 const { ResultadoAccesoComponent } = load('shared/visitas/resultado-acceso.component');
 const { EstadoEventoVisitaComponent, estadoEventoVisita } = load('shared/visitas/estado-evento-visita.component');
+const { adaptarResultadoAcceso, adaptarEventoVisita } = load('shared/visitas/adaptadores-porteria');
 const { AutorizarVisitaComponent } = load('features/visitas/autorizar/autorizar-visita.component');
 const { VisitasService } = load('core/services/visitas.service');
 const { AuthService } = load('core/services/auth.service');
@@ -310,6 +311,96 @@ test('PMS-338: la hora se conserva y la carga o error no anuncian confirmación 
   assert.equal(c.fechaVisible(c.evento.fechaIngreso), '05/12/2026 10:33:00');
   c.cargando = true; assert.equal(c.titulo, 'Consultando movimiento');
   c.cargando = false; c.error = true; assert.equal(c.titulo, 'Movimiento no verificado');
+});
+
+const decisionApi = (cambios = {}) => ({
+  autorizado: true, resultado: 'PERMITIDO', mensaje: 'Autorización vigente. Puede registrar el ingreso.',
+  visitaId: 10, nombreVisitante: 'Visitante controlado',
+  vigenteDesde: '2026-12-09T13:00:00', vigenteHasta: '2026-12-09T14:00:00', ...cambios,
+});
+test('PMS-332: adapta permiso del contrato publicado sin registrar automáticamente un ingreso', () => {
+  const c = new ResultadoAccesoComponent(); const eventos = [];
+  c.registrarIngreso.subscribe((id) => eventos.push(id));
+  c.resultado = adaptarResultadoAcceso(decisionApi());
+  assert.equal(c.permitido, true); assert.equal(c.resultado.visitaId, 10);
+  assert.equal(c.mensaje, 'Autorización vigente. Puede registrar el ingreso.');
+  assert.deepEqual(eventos, []); c.solicitarIngreso(); assert.deepEqual(eventos, [10]);
+});
+test('PMS-332: conserva el rechazo del servidor aunque incluya una visita identificada', () => {
+  const c = new ResultadoAccesoComponent(); let eventos = 0;
+  c.registrarIngreso.subscribe(() => eventos++);
+  c.resultado = adaptarResultadoAcceso(decisionApi({ autorizado: false, resultado: 'RECHAZADO',
+    mensaje: 'La autorización todavía no se encuentra vigente' }));
+  assert.equal(c.permitido, false); c.solicitarIngreso(); assert.equal(eventos, 0);
+  assert.equal(c.mensaje, 'La autorización todavía no se encuentra vigente');
+});
+test('PMS-332: un identificador no encontrado conserva el motivo sin inventar visita', () => {
+  const r = adaptarResultadoAcceso({ autorizado: false, resultado: 'RECHAZADO',
+    mensaje: 'No se encontró una autorización para el identificador ingresado' });
+  assert.equal(r.visitaId, 0); assert.equal(r.permitido, false);
+  const c = new ResultadoAccesoComponent(); c.resultado = r; assert.equal(c.permitido, false);
+});
+test('PMS-332: respuestas ambiguas, permisos como texto e identificadores inválidos no se adaptan', () => {
+  for (const r of [null, {}, [], decisionApi({ autorizado: 'true' }), decisionApi({ resultado: 'RECHAZADO' }),
+    decisionApi({ autorizado: false }), decisionApi({ visitaId: '10' }), decisionApi({ visitaId: 0 }),
+    decisionApi({ visitaId: Number.MAX_SAFE_INTEGER + 1 }), decisionApi({ mensaje: '' }),
+    decisionApi({ mensaje: '<mensaje>', autorizado: false, resultado: 'DESCONOCIDO' })]) {
+    assert.throws(() => adaptarResultadoAcceso(r));
+  }
+});
+test('PMS-332: el permiso exige una vigencia completa y conserva el formato civil del contrato', () => {
+  for (const r of [decisionApi({ vigenteDesde: null }), decisionApi({ vigenteHasta: '2026-12-09T12:00:00' }),
+    decisionApi({ vigenteHasta: '2026-12-09T13:00:00' }), decisionApi({ vigenteDesde: '2026-12-09T13:00:00Z' }),
+    decisionApi({ vigenteDesde: '2026-02-30T13:00:00' })]) assert.throws(() => adaptarResultadoAcceso(r));
+  assert.equal(adaptarResultadoAcceso(decisionApi({ vigenteDesde: [2026, 12, 9, 13],
+    vigenteHasta: [2026, 12, 9, 14] })).permitido, true);
+});
+test('PMS-332: carga y error ocultan mensajes previos; registrar bloquea reenvíos del adaptador', () => {
+  const c = new ResultadoAccesoComponent(); const eventos = [];
+  c.resultado = adaptarResultadoAcceso(decisionApi()); c.registrarIngreso.subscribe((id) => eventos.push(id));
+  c.cargando = true; c.solicitarIngreso(); assert.match(c.mensaje, /Comprobando/);
+  c.cargando = false; c.error = true; c.solicitarIngreso(); assert.match(c.mensaje, /No se pudo validar/);
+  c.error = false; c.registrando = true; c.solicitarIngreso(); assert.deepEqual(eventos, []);
+});
+
+test('PMS-338: adapta el mismo evento antes y después de la salida persistida', () => {
+  const ingreso = adaptarEventoVisita(evento(), 10);
+  const salida = adaptarEventoVisita({ ...evento(), fechaSalida: '2026-12-05T12:00:00' }, 10);
+  assert.equal(ingreso.id, salida.id); assert.equal(ingreso.visita.id, salida.visita.id);
+  assert.equal(estadoEventoVisita(ingreso), 'EN_EL_EDIFICIO');
+  assert.equal(estadoEventoVisita(salida), 'COMPLETADO');
+});
+test('PMS-338: normaliza LocalDateTime con fracción o arreglo sin convertir la hora', () => {
+  const e = adaptarEventoVisita({ ...evento(), fechaIngreso: [2026, 12, 9, 13, 5, 30, 123456789],
+    fechaSalida: '2026-12-09T13:10:30.999999999' }, 10);
+  assert.equal(e.fechaIngreso, '2026-12-09T13:05:30'); assert.equal(e.fechaSalida, '2026-12-09T13:10:30');
+});
+test('PMS-338: no acepta un evento de otra visita ni usa VisitaEntity como movimiento', () => {
+  for (const r of [evento(), { id: 10, estadoVisita: { codigo: 'INGRESADA' }, actualizadoEn: '2026-12-05T10:33:00' }]) {
+    assert.throws(() => adaptarEventoVisita(r, 11));
+  }
+  assert.throws(() => adaptarEventoVisita({ ...evento(), visita: { id: '10' } }, 10));
+  assert.throws(() => adaptarEventoVisita(evento(), 0));
+});
+test('PMS-338: una respuesta ausente o incompleta no se convierte en ausencia de ingreso', () => {
+  for (const r of [null, {}, { ...evento(), id: 0 }, { ...evento(), fechaIngreso: null },
+    { ...evento(), fechaSalida: undefined }, { ...evento(), fechaSalida: '' }]) {
+    assert.throws(() => adaptarEventoVisita(r, 10));
+  }
+});
+test('PMS-338: rechaza fechas imposibles, zonas y salida anterior incluso en el mismo segundo', () => {
+  for (const r of [{ ...evento(), fechaIngreso: '2026-02-30T10:33:00' },
+    { ...evento(), fechaIngreso: [2026, 12, 9, 25] }, { ...evento(), fechaSalida: [2026, 12, 9, 13, 1, 0, -1] },
+    { ...evento(), fechaSalida: '2026-12-05T12:00:00-05:00' },
+    { ...evento(), fechaIngreso: '2026-12-05T10:33:00.9', fechaSalida: '2026-12-05T10:33:00.1' }]) {
+    assert.throws(() => adaptarEventoVisita(r, 10));
+  }
+});
+test('PMS-338: admite marcas iguales según el esquema y mantiene el estado del componente', () => {
+  const c = new EstadoEventoVisitaComponent();
+  c.evento = adaptarEventoVisita({ ...evento(), fechaSalida: evento().fechaIngreso }, 10);
+  assert.equal(c.estado, 'COMPLETADO'); assert.equal(c.fechaVisible(c.evento.fechaSalida), '05/12/2026 10:33:00');
+  c.error = true; assert.equal(c.titulo, 'Movimiento no verificado');
 });
 
 const visitaQr = (cambios = {}) => ({

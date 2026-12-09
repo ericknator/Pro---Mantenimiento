@@ -7,6 +7,7 @@ export interface ResultadoAccesoVista {
   motivo: string;
   nombreVisitante?: string;
   unidad?: string;
+  mensajeServidor?: string;
 }
 
 @Component({
@@ -37,6 +38,10 @@ export class ResultadoAccesoComponent {
     if (this.cargando) return 'Comprobando la autorización con el servidor…';
     if (this.error) return 'No se pudo validar el acceso. Reintenta la consulta.';
     if (!this.resultado) return 'Valida una autorización o un código QR para conocer el resultado.';
+    if (this.resultado.mensajeServidor?.trim() && (this.permitido ||
+        (this.resultado.permitido === false && this.resultado.motivo === 'RECHAZADO'))) {
+      return this.resultado.mensajeServidor.trim();
+    }
     if (this.permitido) return 'Autorización vigente confirmada. El ingreso aún debe registrarse.';
     const motivos: Record<string, string> = {
       EXPIRADO: 'No autorizado: el código expiró.', VENCIDA: 'No autorizado: la autorización venció.',
