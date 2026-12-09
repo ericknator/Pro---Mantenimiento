@@ -1,9 +1,15 @@
 package pe.com.promantenimineto.restcontroller;
 
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -30,6 +36,9 @@ public class VisitaRestController {
 
     @Autowired
     private VisitaService servicio;
+    @Autowired
+    private DataSource dataSource; //temporal
+    
 
     @GetMapping
     public List<VisitaEntity> findAll() {
@@ -167,7 +176,7 @@ public class VisitaRestController {
     }
     
     
-    
+    /*
     @GetMapping("/debug-hora")
     public Map<String, Object> debugHora() {
 
@@ -180,6 +189,35 @@ public class VisitaRestController {
 
         return respuesta;
     }
+    
+    
+    @GetMapping("/debug-mysql")
+    public Map<String, Object> debugMysql() throws SQLException {
+
+        Map<String, Object> respuesta = new HashMap<>();
+
+        try (
+            Connection conexion = dataSource.getConnection();
+            Statement statement = conexion.createStatement();
+            ResultSet resultado = statement.executeQuery("""
+                SELECT
+                    NOW() AS horaActual,
+                    UTC_TIMESTAMP() AS horaUTC,
+                    @@SESSION.time_zone AS zonaSesion,
+                    TIMEDIFF(NOW(), UTC_TIMESTAMP()) AS diferencia
+            """)
+        ) {
+            if (resultado.next()) {
+                respuesta.put("horaActual", resultado.getString("horaActual"));
+                respuesta.put("horaUTC", resultado.getString("horaUTC"));
+                respuesta.put("zonaSesion", resultado.getString("zonaSesion"));
+                respuesta.put("diferencia", resultado.getString("diferencia"));
+            }
+        }
+
+        return respuesta;
+    }
+    */
     
     
 }
