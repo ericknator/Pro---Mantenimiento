@@ -28,6 +28,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .visita h3 { font-size: 1rem; margin: 4px 0; }
 .visita p { color: #475569; font-size: .8rem; margin: 6px 0; }
 .visita button { flex-shrink: 0; }
+.acciones-visita { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .codigo { color: #64748b; font-size: .7rem; }
 .estado { display: inline-block; color: #334155; background: #f1f5f9; border-radius: 999px; padding: 4px 8px; font-size: .72rem; }
 .vacio { text-align: center; color: #64748b; padding: 20px; }

@@ -26,6 +26,8 @@ const { adaptarResultadoAcceso } = load('shared/visitas/adaptadores-porteria');
 const { ResultadoAccesoComponent } = load('shared/visitas/resultado-acceso.component');
 const { resolverNavegacionPorRol, NAV_ITEMS } = load('core/data/navigation.data');
 const { API_BASE_URL } = load('core/config/api.config');
+const { MovimientoVisitaComponent } = load('features/seguridad/visitas/movimiento-visita.component');
+const { eventoDeVisita, ingresosActivos, observacionMovimiento } = load('shared/visitas/movimientos-porteria');
 const disposables = [];
 afterEach(() => {
   for (const dispose of disposables.splice(0)) dispose();
@@ -53,6 +55,7 @@ function pantalla(opciones = {}) {
   let hora = '2026-12-11T14:05:00';
   const service = {
     obtenerEsperadasHoy: async () => [visita()],
+    obtenerIngresosActivos: async () => [],
     validarAcceso: async q => { llamadas.push(q); return adaptarResultadoAcceso(respuesta()); },
     ...opciones,
   };
@@ -187,4 +190,199 @@ test('PMS-332: la pantalla sin integración de ingreso no emite eventos de regis
 test('PMS-331: navegación de seguridad abre portería y conserva Mis visitas del residente', () => {
   assert.equal(resolverNavegacionPorRol(NAV_ITEMS, 'seguridad').find(i => i.label === 'Control de visitas').route, '/seguridad/visitas');
   assert.equal(resolverNavegacionPorRol(NAV_ITEMS, 'residente').find(i => i.label === 'Visitas').route, '/modulo/visitas');
+});
+
+const evento = (cambios = {}) => ({ id: 41, visita: { id: 7, nombreVisitante: 'Visitante controlado', documentoVisitante: '01234567' },
+  fechaIngreso: '2026-12-11T14:06:12', fechaSalida: null, ...cambios });
+function movimiento(opciones = {}) {
+  const llamadas = [];
+  let guardado = null;
+  let hora = '2026-12-11T14:05:00';
+  const service = {
+    obtenerEventoVisita: async id => { llamadas.push(['consulta', id]); return guardado; },
+    obtenerEvento: async (id, visitaId) => { llamadas.push(['evento', id, visitaId]); return guardado; },
+    registrarIngreso: async (id, obs) => { llamadas.push(['ingreso', id, obs]); guardado = eventoDeVisita([evento()], id); },
+    registrarSalida: async (id, obs) => { llamadas.push(['salida', id, obs]); guardado = eventoDeVisita([evento({ fechaSalida: '2026-12-11T14:15:49' })], id); },
+    ...opciones,
+  };
+  const injector = createEnvironmentInjector([
+    { provide: VisitasPorteriaService, useValue: service },
+    { provide: VisitasService, useValue: { ahoraLimaIso: () => hora } },
+  ]);
+  const c = runInInjectionContext(injector, () => new MovimientoVisitaComponent());
+  c.visitaId = 7; c.permiso = adaptarResultadoAcceso(respuesta());
+  disposables.push(() => { c.ngOnDestroy(); injector.destroy(); });
+  return { c, llamadas, guardar: e => { guardado = e; }, hora: h => { hora = h; } };
+}
+
+test('PMS-338: una consulta vacía confirma ausencia; una respuesta inválida no la simula', () => {
+  assert.equal(eventoDeVisita([], 7), null);
+  assert.equal(eventoDeVisita([evento({ visita: { id: 8 } })], 7), null);
+  for (const datos of [null, {}, [evento(), evento()], [evento({ fechaIngreso: null })], [evento({ fechaSalida: '2026-12-11T13:00:00' })]]) {
+    assert.throws(() => eventoDeVisita(datos, 7));
+  }
+  assert.throws(() => eventoDeVisita([evento(), evento({ id: 42 })], 7));
+});
+test('PMS-337: los ingresos activos incluyen visitas de días anteriores y excluyen los completados', () => {
+  const datos = [evento({ fechaIngreso: '2026-12-09T12:00:00', visita: { id: 7, vigenteHasta: '2026-12-09T13:00:00', documentoVisitante: '01234567' } }),
+    evento({ id: 42, visita: { id: 8 }, fechaSalida: '2026-12-11T14:10:00' })];
+  const activos = ingresosActivos(datos);
+  assert.equal(activos.length, 1); assert.equal(activos[0].evento.id, 41);
+  assert.equal(activos[0].documentoVisitante, '01234567');
+  assert.throws(() => ingresosActivos([evento(), evento({ id: 42 })]));
+  assert.throws(() => ingresosActivos([evento({ fechaSalida: 'fecha incorrecta' })]));
+});
+test('PMS-337: observación opcional admite hasta 300 caracteres y elimina espacios exteriores', () => {
+  assert.equal(observacionMovimiento('  Portería  '), 'Portería');
+  assert.equal(observacionMovimiento(''), '');
+  assert.equal(observacionMovimiento('a'.repeat(300)).length, 300);
+  for (const valor of ['a'.repeat(301), null, 123]) assert.throws(() => observacionMovimiento(valor));
+});
+test('PMS-337: usa endpoints de dominio y recupera el evento persistido con Bearer', async () => {
+  const { s, llamadas } = servicio({ get: url => of(url.endsWith('/custom') ? [evento()] : evento()),
+    post: url => of({ id: 7, estadoVisita: { codigo: url.endsWith('ingreso') ? 'INGRESADA' : 'FINALIZADA', activo: true } }) });
+  await s.registrarIngreso(7, ' visita ');
+  assert.equal((await s.obtenerEventoVisita(7)).id, 41);
+  await s.registrarSalida(7, ' salida ');
+  await s.obtenerEvento(41, 7);
+  assert.deepEqual(llamadas.map(x => [x[0], x[1]]), [
+    ['POST', `${API_BASE_URL}/visita/7/registrar-ingreso`], ['GET', `${API_BASE_URL}/acceso-visita/custom`],
+    ['POST', `${API_BASE_URL}/visita/7/registrar-salida`], ['GET', `${API_BASE_URL}/acceso-visita/41`],
+  ]);
+  assert.deepEqual(llamadas[0][2], { observacion: 'visita' });
+  assert.deepEqual(llamadas[2][2], { observacion: 'salida' });
+  for (const call of llamadas) assert.equal(call[call.length - 1].headers.get('Authorization'), 'Bearer token-de-prueba');
+});
+test('PMS-337: no acepta otro estado o ID ni reintenta escrituras fallidas', async () => {
+  for (const datos of [null, { id: 8, estadoVisita: { codigo: 'INGRESADA' } }, { id: 7, estadoVisita: { codigo: 'PREAUTORIZADA' } },
+    { id: 7, estadoVisita: { codigo: 'INGRESADA', activo: false } }]) {
+    const { s, llamadas } = servicio({ post: () => of(datos) });
+    await assert.rejects(s.registrarIngreso(7, '')); assert.equal(llamadas.length, 1);
+  }
+  const { s, llamadas } = servicio({ post: () => throwError(() => new HttpErrorResponse({ status: 500 })) });
+  await assert.rejects(s.registrarSalida(7, '')); assert.equal(llamadas.length, 1);
+});
+test('PMS-338: rechaza un evento ajeno aunque la respuesta HTTP sea exitosa', async () => {
+  for (const datos of [evento({ id: 42 }), evento({ visita: { id: 8 } })]) {
+    await assert.rejects(servicio({ get: () => of(datos) }).s.obtenerEvento(41, 7));
+  }
+});
+test('PMS-337: IDs inválidos y rol ajeno no alcanzan los endpoints de movimientos', async () => {
+  const { s, llamadas } = servicio();
+  for (const id of [0, -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+    await assert.rejects(s.registrarIngreso(id, '')); await assert.rejects(s.registrarSalida(id, ''));
+    await assert.rejects(s.obtenerEventoVisita(id)); await assert.rejects(s.obtenerEvento(id, 7));
+  }
+  await assert.rejects(s.registrarIngreso(7, 'a'.repeat(301))); assert.equal(llamadas.length, 0);
+  const otro = servicio({ sesion: { usuario: () => ({ rol: 'residente' }) } });
+  await assert.rejects(otro.s.registrarIngreso(7, '')); await assert.rejects(otro.s.registrarSalida(7, ''));
+  await assert.rejects(otro.s.obtenerIngresosActivos()); assert.equal(otro.llamadas.length, 0);
+});
+test('PMS-338: consultar nunca escribe; sin ingreso no habilita salida', async () => {
+  const { c, llamadas } = movimiento();
+  assert.equal(c.puedeIngresar, false); assert.equal(c.puedeSalir, false);
+  await c.cargar(); assert.equal(c.consultado(), true); assert.equal(c.puedeIngresar, true);
+  await c.registrarSalida(); assert.equal(c.puedeSalir, false); assert.deepEqual(llamadas, [['consulta', 7]]);
+});
+test('PMS-337: ingreso requiere permiso explícito de la misma visita y vigencia actual', async () => {
+  const { c, llamadas, hora } = movimiento(); await c.cargar();
+  for (const permiso of [null, { ...adaptarResultadoAcceso(respuesta()), permitido: false },
+    { ...adaptarResultadoAcceso(respuesta()), visitaId: 8 }]) {
+    c.permiso = permiso; await c.registrarIngreso(); assert.equal(c.puedeIngresar, false);
+  }
+  c.permiso = adaptarResultadoAcceso(respuesta()); hora('2026-12-11T14:30:00'); await c.registrarIngreso();
+  hora('2026-12-11T13:59:59'); await c.registrarIngreso();
+  assert.equal(llamadas.filter(x => x[0] === 'ingreso').length, 0);
+});
+test('PMS-338: ingreso y salida confirman ambas marcas del mismo evento recuperado', async () => {
+  const { c, llamadas } = movimiento(); const confirmados = []; const ocupado = [];
+  c.movimientoConfirmado.subscribe(e => confirmados.push(e));
+  c.ocupado.subscribe(v => { ocupado.push(v); if (v) c.permiso = null; });
+  await c.cargar(); c.observacion.set('  Recepción  '); await c.registrarIngreso();
+  assert.equal(c.evento().id, 41); assert.equal(c.evento().fechaIngreso, '2026-12-11T14:06:12');
+  assert.equal(c.evento().fechaSalida, null); assert.equal(c.puedeIngresar, false); assert.equal(c.puedeSalir, true);
+  await c.registrarSalida();
+  assert.equal(c.evento().id, 41); assert.equal(c.evento().fechaIngreso, confirmados[0].fechaIngreso);
+  assert.equal(c.evento().fechaSalida, '2026-12-11T14:15:49'); assert.equal(c.puedeSalir, false);
+  assert.equal(confirmados.length, 2); assert.deepEqual(ocupado, [true, false, true, false]);
+  assert.deepEqual(llamadas.find(x => x[0] === 'ingreso'), ['ingreso', 7, 'Recepción']);
+  assert.ok(llamadas.some(x => x[0] === 'evento' && x[1] === 41 && x[2] === 7));
+});
+test('PMS-337: permite salida de ingreso activo aun sin permiso vigente de ingreso', async () => {
+  const { c, guardar, hora } = movimiento(); guardar(eventoDeVisita([evento()], 7));
+  c.permiso = null; hora('2026-12-18T10:00:00'); await c.cargar();
+  assert.equal(c.puedeIngresar, false); assert.equal(c.puedeSalir, true);
+  await c.registrarSalida(); assert.equal(c.evento().fechaSalida, '2026-12-11T14:15:49');
+});
+test('PMS-338: un error de consulta no se presenta como ausencia de ingreso', async () => {
+  const { c, llamadas } = movimiento({ obtenerEventoVisita: async () => { throw new HttpErrorResponse({ status: 500 }); } });
+  await c.cargar(); assert.ok(c.error()); assert.equal(c.consultado(), false);
+  await c.registrarIngreso(); await c.registrarSalida(); assert.equal(llamadas.length, 0);
+});
+test('PMS-338: doble clic genera un solo ingreso y no permite salida mientras está pendiente', async () => {
+  const pendiente = diferido(); const { c, llamadas, guardar } = movimiento({ registrarIngreso: async () => {
+    llamadas.push(['ingreso']); await pendiente.promise; guardar(eventoDeVisita([evento()], 7));
+  } });
+  await c.cargar(); const registro = c.registrarIngreso();
+  await c.registrarIngreso(); await c.registrarSalida(); await c.cargar();
+  assert.equal(llamadas.filter(x => x[0] === 'ingreso').length, 1);
+  pendiente.resolve(); await registro; assert.equal(c.evento().id, 41);
+});
+test('PMS-338: escritura incierta bloquea nuevos intentos hasta consultar y no inventa marcas', async () => {
+  let posts = 0; const { c, guardar } = movimiento({ registrarIngreso: async () => {
+    posts++; guardar(eventoDeVisita([evento()], 7)); throw new HttpErrorResponse({ status: 0 });
+  } });
+  c.ocupado.subscribe(v => { if (v) c.permiso = null; });
+  await c.cargar(); await c.registrarIngreso();
+  assert.equal(c.evento(), null); assert.equal(c.confirmacion(), null); assert.equal(c.consultado(), false);
+  await c.registrarIngreso(); await c.registrarSalida(); assert.equal(posts, 1);
+  await c.cargar(); assert.equal(c.evento().id, 41); assert.equal(c.puedeSalir, true);
+});
+test('PMS-338: no confirma ingreso si la lectura posterior está vacía o corresponde a otra visita', async () => {
+  for (const posterior of [null, evento({ visita: { id: 8 } }), evento({ fechaSalida: '2026-12-11T14:10:00' })]) {
+    let lectura = 0; const { c } = movimiento({ obtenerEventoVisita: async () => ++lectura === 1 ? null : posterior,
+      registrarIngreso: async () => {} });
+    await c.cargar(); await c.registrarIngreso();
+    assert.equal(c.evento(), null); assert.equal(c.confirmacion(), null); assert.ok(c.error());
+  }
+});
+test('PMS-338: salida rechaza ID de evento o marca de ingreso distintos', async () => {
+  for (const posterior of [evento({ id: 42, fechaSalida: '2026-12-11T14:10:00' }),
+    evento({ fechaIngreso: '2026-12-11T14:06:13', fechaSalida: '2026-12-11T14:10:00' }), evento()]) {
+    const { c, guardar } = movimiento({ registrarSalida: async () => {}, obtenerEvento: async () => posterior });
+    guardar(eventoDeVisita([evento()], 7)); await c.cargar(); await c.registrarSalida();
+    assert.equal(c.evento(), null); assert.equal(c.confirmacion(), null); assert.ok(c.error());
+  }
+});
+test('PMS-338: cambiar selección o destruir descarta consultas y escrituras tardías', async () => {
+  for (const cancelar of [c => { c.visitaId = 8; }, c => c.ngOnDestroy()]) {
+    const pendiente = diferido(); const { c } = movimiento({ obtenerEventoVisita: () => pendiente.promise });
+    const carga = c.cargar(); cancelar(c); pendiente.resolve(evento()); await carga;
+    assert.equal(c.evento(), null); assert.equal(c.consultado(), false);
+  }
+  const pendiente = diferido(); const { c } = movimiento({ registrarIngreso: () => pendiente.promise });
+  await c.cargar(); const registro = c.registrarIngreso(); c.ngOnDestroy(); pendiente.resolve(); await registro;
+  assert.equal(c.confirmacion(), null);
+});
+test('PMS-337: una observación demasiado larga no produce un registro', async () => {
+  const { c, llamadas } = movimiento(); await c.cargar(); c.observacion.set('a'.repeat(301)); await c.registrarIngreso();
+  assert.ok(c.error()); assert.equal(llamadas.filter(x => x[0] === 'ingreso').length, 0);
+});
+test('PMS-338: la pantalla conserva el evento seleccionado y bloquea cambios durante el registro', async () => {
+  const { c, llamadas } = pantalla(); await c.cargarVisitas();
+  c.editarIdentificador('VIS-AB12-CD34'); await c.validar(); assert.equal(c.visitaMovimientoId(), 7);
+  c.cambiarEstadoMovimiento(true);
+  c.editarIdentificador('OTRO'); c.cambiarTipo('DNI'); c.verMovimiento(8); await c.validar();
+  assert.equal(c.visitaMovimientoId(), 7); assert.equal(c.resultado(), null); assert.equal(c.tipo(), 'CODIGO');
+  assert.equal(llamadas.length, 1);
+  c.refrescarTrasMovimiento(); await new Promise(setImmediate);
+  assert.equal(c.visitaMovimientoId(), 7); assert.equal(c.moviendo(), false);
+});
+test('PMS-337: las listas previas no sobreescriben la recarga posterior a un movimiento', async () => {
+  const pendientes = [diferido(), diferido()]; let consultas = 0;
+  const { c } = pantalla({ obtenerIngresosActivos: () => pendientes[consultas++].promise });
+  const vieja = c.cargarIngresosActivos(); c.cambiarEstadoMovimiento(true); c.cambiarEstadoMovimiento(false);
+  const nueva = c.cargarIngresosActivos(); const activos = ingresosActivos([evento()]);
+  pendientes[1].resolve(activos); await nueva; pendientes[0].resolve([]); await vieja;
+  assert.deepEqual(c.ingresosActivos(), activos); c.verMovimiento(7); assert.equal(c.visitaMovimientoId(), 7);
 });
