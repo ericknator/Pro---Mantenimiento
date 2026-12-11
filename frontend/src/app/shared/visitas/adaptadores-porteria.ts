@@ -56,6 +56,10 @@ export function adaptarResultadoAcceso(respuesta: unknown): ResultadoAccesoVista
     permitido,
     motivo: permitido ? 'VIGENTE' : 'RECHAZADO',
     mensajeServidor: datos['mensaje'].trim(),
+    ...(permitido ? {
+      vigenteDesde: fechaApi(datos['vigenteDesde'])!.civil,
+      vigenteHasta: fechaApi(datos['vigenteHasta'])!.civil,
+    } : {}),
     ...(typeof datos['nombreVisitante'] === 'string'
       ? { nombreVisitante: datos['nombreVisitante'].trim() } : {}),
   };

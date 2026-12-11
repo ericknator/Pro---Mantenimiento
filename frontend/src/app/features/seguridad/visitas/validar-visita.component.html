@@ -1,0 +1,77 @@
+<main class="porteria-layout">
+  <header class="page-top">
+    <a routerLink="/seguridad/inicio">‹ VOLVER AL INICIO</a>
+    <h1>Control de visitas</h1>
+    <p>Consulta una autorización y comprueba si permite el ingreso.</p>
+  </header>
+
+  <div class="consulta-layout">
+    <section class="panel" aria-labelledby="consulta-titulo">
+      <h2 id="consulta-titulo">Validar autorización</h2>
+      <form (ngSubmit)="validar()">
+        <fieldset [disabled]="validando()">
+          <label for="tipo-identificador">Consultar por</label>
+          <select id="tipo-identificador" name="tipo" [ngModel]="tipo()" (ngModelChange)="cambiarTipo($event)">
+            <option value="CODIGO">Código de acceso</option>
+            <option value="QR">Contenido de un QR</option>
+            <option value="DNI">DNI del visitante</option>
+          </select>
+          <label for="identificador">{{ tipo() === 'DNI' ? 'DNI del visitante' : 'Código de acceso' }}</label>
+          <input id="identificador" name="identificador" type="text" autocomplete="off" spellcheck="false"
+            [ngModel]="identificador()" (ngModelChange)="editarIdentificador($event)"
+            [attr.inputmode]="tipo() === 'DNI' ? 'numeric' : 'text'"
+            [attr.maxlength]="tipo() === 'DNI' ? 8 : 64" aria-describedby="ayuda-identificador"
+            [placeholder]="tipo() === 'DNI' ? 'Ej.: 01234567' : 'Ej.: VIS-AB12-CD34'" />
+          <p id="ayuda-identificador" class="ayuda">
+            @if (tipo() === 'DNI') { Ingresa los 8 dígitos, incluidos los ceros iniciales. }
+            @else { Escribe el código o pega el contenido leído del QR. }
+          </p>
+          <button class="principal" type="submit">{{ validando() ? 'Validando…' : 'Validar acceso' }}</button>
+        </fieldset>
+      </form>
+      <p class="nota">Cada validación enviada registra una decisión de acceso. El ingreso se registra por separado.</p>
+    </section>
+
+    <section class="panel resultado" aria-labelledby="resultado-titulo" [attr.aria-busy]="validando()">
+      <h2 id="resultado-titulo">Resultado de la validación</h2>
+      @if (errorValidacion(); as error) { <p class="error" role="alert">{{ error }}</p> }
+      @if (avisoVigencia(); as aviso) { <p class="aviso" role="status">{{ aviso }}</p> }
+      <app-resultado-acceso [resultado]="resultado()" [cargando]="validando()"
+        [error]="!!errorValidacion() || !!avisoVigencia()" [mostrarRegistro]="false" />
+      @if (resultado()?.permitido) {
+        <p class="nota">Esta comprobación no registra la entrada del visitante.</p>
+      }
+    </section>
+  </div>
+
+  <section class="panel esperadas" aria-labelledby="esperadas-titulo" [attr.aria-busy]="cargando()">
+    <header class="panel-bar">
+      <h2 id="esperadas-titulo">Visitas esperadas de hoy</h2>
+      <button type="button" (click)="cargarVisitas()" [disabled]="cargando() || validando()">Actualizar</button>
+    </header>
+    @if (cargando()) {
+      <p role="status">Consultando autorizaciones…</p>
+    } @else if (errorLista()) {
+      <p class="error" role="alert">{{ errorLista() }}</p>
+      <button type="button" (click)="cargarVisitas()">Reintentar consulta</button>
+    } @else {
+      <p class="ayuda">Selecciona una autorización si hay varias visitas para el mismo DNI. La lista por sí sola no confirma el permiso.</p>
+      <div class="visitas">
+        @for (visita of visitasMostradas(); track visita.id) {
+          <article class="visita">
+            <div>
+              <span class="codigo">{{ visita.codigo }}</span>
+              <h3>{{ visita.nombreVisitante }}</h3>
+              <p>DNI {{ visita.documentoVisitante || 'Sin documento' }} · {{ formato.formatearUnidad(visita.unidad) }}</p>
+              <p>{{ formato.formatearFechaHora(visita.vigenteDesde) }} → {{ formato.formatearFechaHora(visita.vigenteHasta) }}</p>
+              <span class="estado">{{ visita.estadoVisita?.nombre || 'Sin verificar' }}</span>
+            </div>
+            <button type="button" (click)="validarVisita(visita.id)" [disabled]="validando()">Validar autorización</button>
+          </article>
+        } @empty {
+          <p class="vacio" role="status">No hay visitas esperadas para esta consulta.</p>
+        }
+      </div>
+    }
+  </section>
+</main>

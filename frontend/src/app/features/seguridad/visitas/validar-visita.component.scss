@@ -1,0 +1,38 @@
+:host { display: block; color: #0f172a; }
+.porteria-layout { max-width: 1080px; padding-bottom: 40px; }
+.page-top { margin-bottom: 22px; }
+.page-top a { color: #2563eb; font-size: .75rem; font-weight: 800; text-decoration: none; }
+h1 { margin: 8px 0; font-size: clamp(1.7rem, 3vw, 2.1rem); }
+.page-top p { color: #334155; margin: 0; }
+.consulta-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.panel { background: rgba(255,255,255,.97); border-radius: 24px; padding: 24px; box-shadow: 0 10px 30px #0000000f; min-width: 0; }
+h2 { color: #2563eb; font-size: .8rem; letter-spacing: .05em; margin: 0 0 20px; }
+fieldset { padding: 0; border: 0; margin: 0; min-width: 0; }
+label { display: block; font-weight: 700; font-size: .85rem; margin-bottom: 6px; }
+input, select { display: block; box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; margin-bottom: 16px; border: 1px solid #cbd5e1; border-radius: 10px; background: white; color: #0f172a; font: inherit; }
+button { min-height: 44px; padding: 10px 16px; border: 1px solid #cbd5e1; border-radius: 999px; background: white; color: #334155; cursor: pointer; font: inherit; font-size: .8rem; font-weight: 700; }
+.principal { background: #2563eb; border-color: #2563eb; color: white; width: 100%; }
+button:disabled { opacity: .6; cursor: wait; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #0f9488; outline-offset: 3px; }
+.ayuda, .nota { color: #475569; font-size: .8rem; line-height: 1.5; }
+.nota { margin-bottom: 0; }
+.error, .aviso { padding: 12px; border-radius: 10px; font-size: .85rem; line-height: 1.5; overflow-wrap: anywhere; }
+.error { background: #fef2f2; color: #b91c1c; }
+.aviso { background: #fffbeb; color: #92400e; }
+.esperadas { margin-top: 20px; }
+.panel-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.panel-bar h2 { margin: 0; }
+.visitas { display: grid; gap: 12px; }
+.visita { border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.visita div { min-width: 0; overflow-wrap: anywhere; }
+.visita h3 { font-size: 1rem; margin: 4px 0; }
+.visita p { color: #475569; font-size: .8rem; margin: 6px 0; }
+.visita button { flex-shrink: 0; }
+.codigo { color: #64748b; font-size: .7rem; }
+.estado { display: inline-block; color: #334155; background: #f1f5f9; border-radius: 999px; padding: 4px 8px; font-size: .72rem; }
+.vacio { text-align: center; color: #64748b; padding: 20px; }
+@media (max-width: 760px) {
+  .consulta-layout { grid-template-columns: 1fr; }
+  .panel { padding: 18px; border-radius: 18px; }
+  .visita { align-items: stretch; flex-direction: column; }
+}

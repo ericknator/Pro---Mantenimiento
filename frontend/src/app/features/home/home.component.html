@@ -19,7 +19,7 @@
 <section class="modulos">
   <h2 class="label">Módulos</h2>
   <div class="modulos__grid">
-    @for (m of modulos; track m.route) {
+    @for (m of modulos(); track m.route) {
       <a class="modulo" [routerLink]="m.route">
         <span class="modulo__icon"><span class="material-symbols-rounded">{{ m.icon }}</span></span>
         {{ m.label }}

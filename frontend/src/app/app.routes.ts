@@ -208,6 +208,14 @@ export const routes: Routes = [
           import('./features/alertas-internas/bandeja-alertas.component').then((m) => m.BandejaAlertasComponent),
       },
       {
+        path: 'seguridad/visitas',
+        title: 'Control de visitas',
+        canActivate: [roleGuard],
+        data: { roles: ['seguridad'], menu: 'rail', fondo: 'terraza' },
+        loadComponent: () =>
+          import('./features/seguridad/visitas/validar-visita.component').then((m) => m.ValidarVisitaComponent),
+      },
+      {
         path: 'incidencias',
         pathMatch: 'full',
         title: 'Incidencias',

@@ -70,6 +70,9 @@ export function resolverNavegacionPorRol(
   rol?: string
 ): NavItem[] {
   return items.map((item) => {
+    if (item.route === '/modulo/visitas' && rol === 'seguridad') {
+      return { ...item, label: 'Control de visitas', route: '/seguridad/visitas' };
+    }
     if (item.route === '/modulo/alertas') {
       if (rol === 'seguridad') {
         return { ...item, route: '/seguridad/alertas' };
