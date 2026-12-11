@@ -8,6 +8,8 @@ export interface ResultadoAccesoVista {
   nombreVisitante?: string;
   unidad?: string;
   mensajeServidor?: string;
+  vigenteDesde?: string;
+  vigenteHasta?: string;
 }
 
 @Component({
@@ -16,7 +18,9 @@ export interface ResultadoAccesoVista {
     <h3>{{ titulo }}</h3><p>{{ mensaje }}</p>
     @if (permitido && resultado; as visita) {
       <p>{{ visita.nombreVisitante }} @if (visita.unidad) { · {{ visita.unidad }} }</p>
-      <button type="button" (click)="solicitarIngreso()" [disabled]="registrando">Registrar ingreso</button>
+      @if (mostrarRegistro) {
+        <button type="button" (click)="solicitarIngreso()" [disabled]="registrando">Registrar ingreso</button>
+      }
     }
   </section>`,
   styles: `section { padding: 1rem; border: 2px solid var(--c-muted, #64708a); border-radius: 12px; }
@@ -28,6 +32,7 @@ export class ResultadoAccesoComponent {
   @Input() cargando = false;
   @Input() error = false;
   @Input() registrando = false;
+  @Input() mostrarRegistro = true;
   @Output() readonly registrarIngreso = new EventEmitter<number>();
   get permitido(): boolean {
     return !this.cargando && !this.error && this.resultado?.permitido === true &&
@@ -51,6 +56,6 @@ export class ResultadoAccesoComponent {
     return Object.hasOwn(motivos, this.resultado.motivo) ? motivos[this.resultado.motivo] : 'No se confirmó un permiso de acceso válido.';
   }
   solicitarIngreso(): void {
-    if (this.permitido && !this.registrando) this.registrarIngreso.emit(this.resultado!.visitaId);
+    if (this.permitido && this.mostrarRegistro && !this.registrando) this.registrarIngreso.emit(this.resultado!.visitaId);
   }
 }
