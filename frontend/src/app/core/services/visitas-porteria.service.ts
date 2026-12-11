@@ -5,9 +5,11 @@ import { API_BASE_URL } from '../config/api.config';
 import { auth } from './firebase.config';
 import { AuthService } from './auth.service';
 import { VisitaApi } from './visitas.service';
-import { adaptarResultadoAcceso } from '../../shared/visitas/adaptadores-porteria';
+import { adaptarEventoVisita, adaptarResultadoAcceso } from '../../shared/visitas/adaptadores-porteria';
 import { prepararConsultaPorteria, SolicitudValidacionAcceso } from '../../shared/visitas/consulta-porteria';
 import { ResultadoAccesoVista } from '../../shared/visitas/resultado-acceso.component';
+import { EventoVisitaVista } from '../../shared/visitas/estado-evento-visita.component';
+import { eventoDeVisita, ingresosActivos, IngresoActivoVista, observacionMovimiento } from '../../shared/visitas/movimientos-porteria';
 
 @Injectable({ providedIn: 'root' })
 export class VisitasPorteriaService {
@@ -51,14 +53,60 @@ export class VisitasPorteriaService {
     }
     return resultado;
   }
+
+  private async obtenerMovimientos(): Promise<unknown> {
+    const headers = await this.headers();
+    return firstValueFrom(this.http.get<unknown>(`${API_BASE_URL}/acceso-visita/custom`, { headers }));
+  }
+
+  async obtenerEventoVisita(visitaId: number): Promise<EventoVisitaVista | null> {
+    this.comprobarId(visitaId);
+    return eventoDeVisita(await this.obtenerMovimientos(), visitaId);
+  }
+
+  async obtenerIngresosActivos(): Promise<IngresoActivoVista[]> {
+    return ingresosActivos(await this.obtenerMovimientos());
+  }
+
+  async obtenerEvento(eventoId: number, visitaId: number): Promise<EventoVisitaVista> {
+    this.comprobarId(eventoId);
+    this.comprobarId(visitaId);
+    const headers = await this.headers();
+    const respuesta = await firstValueFrom(this.http.get<unknown>(`${API_BASE_URL}/acceso-visita/${eventoId}`, { headers }));
+    const evento = adaptarEventoVisita(respuesta, visitaId);
+    if (evento.id !== eventoId) throw new Error('La consulta devolvió un evento diferente.');
+    return evento;
+  }
+
+  async registrarIngreso(visitaId: number, observacion: string): Promise<void> {
+    await this.registrarMovimiento(visitaId, observacion, 'ingreso', 'INGRESADA');
+  }
+
+  async registrarSalida(visitaId: number, observacion: string): Promise<void> {
+    await this.registrarMovimiento(visitaId, observacion, 'salida', 'FINALIZADA');
+  }
+
+  private comprobarId(id: number): void {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error('El identificador no es válido.');
+  }
+
+  private async registrarMovimiento(visitaId: number, observacion: string, tipo: 'ingreso' | 'salida', estado: string): Promise<void> {
+    this.comprobarId(visitaId);
+    const solicitud = { observacion: observacionMovimiento(observacion) };
+    const headers = await this.headers();
+    const respuesta = await firstValueFrom(this.http.post<VisitaApi>(`${API_BASE_URL}/visita/${visitaId}/registrar-${tipo}`, solicitud, { headers }));
+    if (!respuesta || respuesta.id !== visitaId || respuesta.estadoVisita?.codigo !== estado || respuesta.estadoVisita.activo === false) {
+      throw new Error('La respuesta no confirma el cambio de estado solicitado. Actualiza el movimiento antes de continuar.');
+    }
+  }
 }
 
 export function mensajeErrorPorteria(error: unknown, fallback: string): string {
   if (error instanceof HttpErrorResponse) {
     if (error.status === 0) return 'No se pudo conectar con el servidor. Verifica tu conexión.';
     if (error.status === 401) return 'Tu sesión expiró. Inicia sesión nuevamente.';
-    if (error.status === 403) return 'No tienes permisos de portería para realizar esta consulta.';
-    if (error.status >= 500) return 'El servidor no pudo completar la consulta. No se confirmó un permiso de ingreso.';
+    if (error.status === 403) return 'No tienes permisos de portería para realizar esta operación.';
+    if (error.status >= 500) return 'El servidor no pudo completar la operación.';
     const body = error.error;
     if (body && typeof body === 'object') {
       for (const mensaje of [body.mensaje, body.message]) {

@@ -9,7 +9,7 @@
     <section class="panel" aria-labelledby="consulta-titulo">
       <h2 id="consulta-titulo">Validar autorización</h2>
       <form (ngSubmit)="validar()">
-        <fieldset [disabled]="validando()">
+        <fieldset [disabled]="validando() || moviendo()">
           <label for="tipo-identificador">Consultar por</label>
           <select id="tipo-identificador" name="tipo" [ngModel]="tipo()" (ngModelChange)="cambiarTipo($event)">
             <option value="CODIGO">Código de acceso</option>
@@ -44,10 +44,15 @@
     </section>
   </div>
 
+  @if (visitaMovimientoId(); as visitaId) {
+    <app-movimiento-visita [visitaId]="visitaId" [permiso]="resultado()"
+      (ocupado)="cambiarEstadoMovimiento($event)" (movimientoConfirmado)="refrescarTrasMovimiento()" />
+  }
+
   <section class="panel esperadas" aria-labelledby="esperadas-titulo" [attr.aria-busy]="cargando()">
     <header class="panel-bar">
       <h2 id="esperadas-titulo">Visitas esperadas de hoy</h2>
-      <button type="button" (click)="cargarVisitas()" [disabled]="cargando() || validando()">Actualizar</button>
+      <button type="button" (click)="cargarVisitas()" [disabled]="cargando() || validando() || moviendo()">Actualizar</button>
     </header>
     @if (cargando()) {
       <p role="status">Consultando autorizaciones…</p>
@@ -66,10 +71,42 @@
               <p>{{ formato.formatearFechaHora(visita.vigenteDesde) }} → {{ formato.formatearFechaHora(visita.vigenteHasta) }}</p>
               <span class="estado">{{ visita.estadoVisita?.nombre || 'Sin verificar' }}</span>
             </div>
-            <button type="button" (click)="validarVisita(visita.id)" [disabled]="validando()">Validar autorización</button>
+            <div class="acciones-visita">
+              <button type="button" (click)="validarVisita(visita.id)" [disabled]="validando() || moviendo()">Validar autorización</button>
+              <button type="button" (click)="verMovimiento(visita.id)" [disabled]="validando() || moviendo()">Ver ingreso/salida</button>
+            </div>
           </article>
         } @empty {
           <p class="vacio" role="status">No hay visitas esperadas para esta consulta.</p>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="panel esperadas" aria-labelledby="ingresos-titulo" [attr.aria-busy]="cargandoIngresos()">
+    <header class="panel-bar">
+      <h2 id="ingresos-titulo">Visitas en el edificio</h2>
+      <button type="button" (click)="cargarIngresosActivos()" [disabled]="cargandoIngresos() || moviendo()">Actualizar ingresos</button>
+    </header>
+    @if (cargandoIngresos()) {
+      <p role="status">Consultando ingresos activos…</p>
+    } @else if (errorIngresos()) {
+      <p class="error" role="alert">{{ errorIngresos() }}</p>
+    } @else {
+      <p class="ayuda">Ingresos sin salida registrada, incluidos los de autorizaciones cuyo periodo ya terminó.</p>
+      <div class="visitas">
+        @for (ingreso of ingresosActivos(); track ingreso.evento.id) {
+          <article class="visita">
+            <div>
+              <span class="codigo">Evento {{ ingreso.evento.id }} · Visita {{ ingreso.evento.visita.id }}</span>
+              <h3>{{ ingreso.nombreVisitante }}</h3>
+              @if (ingreso.documentoVisitante) { <p>DNI {{ ingreso.documentoVisitante }}</p> }
+              <p>Ingreso: {{ formato.formatearFechaHora(ingreso.evento.fechaIngreso) }}</p>
+            </div>
+            <button type="button" (click)="verMovimiento(ingreso.evento.visita.id)" [disabled]="moviendo() || validando()">Ver ingreso/salida</button>
+          </article>
+        } @empty {
+          <p class="vacio" role="status">No hay ingresos activos registrados.</p>
         }
       </div>
     }
