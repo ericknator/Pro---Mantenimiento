@@ -129,7 +129,7 @@
 
     </section>
 
-  } @else {
+  } @else if (!modoRegistrarAccion()) {
 
     <header class="page-top">
       <button type="button" class="link-volver link-volver--btn" (click)="deseleccionarAlerta()">
@@ -138,7 +138,7 @@
         </svg>
         <span>VOLVER</span>
       </button>
-      <h1>Alerta ALT-2026-000{{ alertaSeleccionada()!.id }}</h1>
+      <h1>Alerta {{ codigoFormateado(alertaSeleccionada()!) }}</h1>
       <p>{{ alertaSeleccionada()!.tipoAlerta.nombre }} · {{ alertaSeleccionada()!.ubicacion }}</p>
     </header>
 
@@ -261,6 +261,15 @@
               <span>MARCAR COMO ATENDIDA ✓</span>
             }
           </button>
+
+          <button
+            type="button"
+            class="btn-emitir btn-emitir--accion"
+            [disabled]="procesando()"
+            (click)="abrirRegistroAccion()"
+          >
+            <span>REGISTRAR ACCIÓN REALIZADA →</span>
+          </button>
         }
 
         @if (codigoEstado(alertaSeleccionada()!) === 'ATENDIDA') {
@@ -366,6 +375,154 @@
               <p>{{ alertaSeleccionada()!.actualizadoEn | date:'dd MMM yyyy, HH:mm' }} · Atendida por Portería Seguridad</p>
             }
           </div>
+        </div>
+      </section>
+
+    </div>
+
+  } @else {
+
+    <header class="page-top">
+      <button type="button" class="link-volver link-volver--btn" (click)="deseleccionarAlerta()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m15 18-6-6 6-6"/>
+        </svg>
+        <span>VOLVER A LA BANDEJA</span>
+      </button>
+      <h1>Alerta {{ codigoFormateado(alertaSeleccionada()!) }}</h1>
+      <p>{{ alertaSeleccionada()!.tipoAlerta.nombre }} · {{ alertaSeleccionada()!.ubicacion }}</p>
+    </header>
+
+    @if (bannerAccionExito()) {
+      <div class="banner-exito-top" role="status">
+        <span>✓ {{ bannerAccionExito() }}</span>
+      </div>
+    }
+
+    <div class="cards-layout">
+
+      <section class="card-box card-box--form">
+        <span class="card-eyebrow">REGISTRAR ACCIÓN REALIZADA</span>
+        <p class="accion-sub">Describe lo que hiciste durante la atención. Quedará en el historial de la alerta.</p>
+
+        <form (ngSubmit)="guardarAccion()" novalidate>
+          <div class="accion-field">
+            <label class="accion-label" for="tipoAccionSelect">
+              Tipo de acción <span>*</span>
+            </label>
+            <select
+              id="tipoAccionSelect"
+              name="tipoAccion"
+              class="accion-input"
+              [ngModel]="tipoAccion()"
+              (ngModelChange)="tipoAccion.set($event)"
+            >
+              <option value="">Selecciona una opción</option>
+              @for (tipo of tiposAccion; track tipo) {
+                <option [value]="tipo">{{ tipo }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="accion-field">
+            <label class="accion-label" for="descAccionInput">
+              Descripción de la acción <span>*</span>
+            </label>
+            <textarea
+              id="descAccionInput"
+              name="descripcionAccion"
+              rows="4"
+              class="accion-input accion-input--textarea"
+              [class.accion-input--error]="descripcionInvalida()"
+              [ngModel]="descripcionAccion()"
+              (ngModelChange)="onDescripcionInput($event)"
+              (blur)="marcarDescripcionTocada()"
+              placeholder="Ej. Se acudió al lugar y se verificó la situación con el residente..."
+            ></textarea>
+            @if (descripcionInvalida()) {
+              <span class="accion-error" role="alert">
+                ▲ La descripción es obligatoria. Indica qué acción realizaste.
+              </span>
+            }
+          </div>
+
+          <div class="accion-row-2">
+            <div class="accion-field">
+              <label class="accion-label" for="fechaAccionInput">
+                Fecha y hora de la acción <span>*</span>
+              </label>
+              <input
+                id="fechaAccionInput"
+                name="fechaHoraAccion"
+                type="datetime-local"
+                class="accion-input"
+                [ngModel]="fechaHoraAccion()"
+                (ngModelChange)="fechaHoraAccion.set($event)"
+              />
+            </div>
+
+            <div class="accion-field">
+              <label class="accion-label" for="actorAccionInput">
+                Registrado por
+              </label>
+              <input
+                id="actorAccionInput"
+                type="text"
+                class="accion-input accion-input--readonly"
+                [value]="actorNombre()"
+                readonly
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="btn-emitir"
+            [disabled]="!formularioAccionValido()"
+          >
+            <span>GUARDAR ACCIÓN</span>
+          </button>
+
+          <button type="button" class="btn-cancelar" (click)="cerrarRegistroAccion()">
+            Volver al detalle de la alerta
+          </button>
+        </form>
+      </section>
+
+      <section class="card-box card-box--resumen">
+        <div class="card-head-row">
+          <span class="card-eyebrow">HISTORIAL DE LA ALERTA</span>
+          <span
+            class="badge"
+            [class.badge--emitida]="codigoEstado(alertaSeleccionada()!) === 'EMITIDA'"
+            [class.badge--recibida]="codigoEstado(alertaSeleccionada()!) === 'RECIBIDA'"
+            [class.badge--atencion]="codigoEstado(alertaSeleccionada()!) === 'EN_ATENCION'"
+            [class.badge--atendida]="codigoEstado(alertaSeleccionada()!) === 'ATENDIDA'"
+          >
+            {{ nombreEstado(alertaSeleccionada()!) }}
+          </span>
+        </div>
+
+        <div class="timeline-list">
+          @for (item of timelineAlerta(alertaSeleccionada()!); track item.id) {
+            <article class="timeline-item" [class.timeline-item--resaltado]="item.resaltado">
+              <span
+                class="timeline-dot"
+                [class.timeline-dot--verde]="item.color === 'verde'"
+                [class.timeline-dot--ambar]="item.color === 'ambar'"
+                [class.timeline-dot--azul]="item.color === 'azul'"
+                [class.timeline-dot--rojo]="item.color === 'rojo'"
+              ></span>
+              <div class="timeline-card">
+                <span class="timeline-fecha">{{ item.fechaTexto }}</span>
+                <h4>{{ item.titulo }}</h4>
+                @if (item.detalle) {
+                  <p class="timeline-desc">{{ item.detalle }}</p>
+                }
+                <span class="timeline-pie">{{ item.pie }}</span>
+              </div>
+            </article>
+          }
         </div>
       </section>
 
