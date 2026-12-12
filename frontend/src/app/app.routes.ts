@@ -31,7 +31,7 @@ const adminPendientes: Route[] = [
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', volver: '/administrador/incidencias', volverTexto: 'Volver a Incidencias' },
   })),
-  ...ADMIN_MANTENIMIENTO_ACTIONS.filter((i) => !['/administrador/mantenimiento/programar', '/administrador/mantenimiento/activos', '/administrador/mantenimiento/historial', '/administrador/mantenimiento/indicadores'].includes(i.route)).map((i) => ({
+  ...ADMIN_MANTENIMIENTO_ACTIONS.filter((i) => !['/administrador/mantenimiento/programar', '/administrador/mantenimiento/activos', '/administrador/mantenimiento/historial', '/administrador/mantenimiento/indicadores', '/administrador/mantenimiento/costos'].includes(i.route)).map((i) => ({
     path: i.route.replace('/administrador/', ''),
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', menu: 'rail', volver: '/administrador/mantenimiento', volverTexto: 'Volver a Mantenimiento' },
@@ -128,6 +128,24 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/administrador/mantenimiento/indicadores/indicadores-mantenimiento.component').then(
             (m) => m.IndicadoresMantenimientoComponent
+          ),
+      },
+      {
+        path: 'mantenimiento/costos',
+        title: 'Costos de mantenimiento',
+        data: { menu: 'rail', fondo: 'terraza' },
+        loadComponent: () =>
+          import('./features/administrador/mantenimiento/costos/costos-mantenimiento.component').then(
+            (m) => m.CostosMantenimientoComponent
+          ),
+      },
+      {
+        path: 'mantenimiento/costos/:id',
+        title: 'Detalle de costos del activo',
+        data: { menu: 'rail', fondo: 'terraza' },
+        loadComponent: () =>
+          import('./features/administrador/mantenimiento/costos/costos-mantenimiento.component').then(
+            (m) => m.CostosMantenimientoComponent
           ),
       },
       {

@@ -7,6 +7,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { IncidenciasService } from '../../../core/services/incidencias.service';
+import { CostosMantenimientoService } from '../../../core/services/costos-mantenimiento.service';
 import { EvidenciaIncidencia } from '../../../models/incidencia.model';
 import { EstadoBadgeComponent } from '../../../shared/estado-badge/estado-badge.component';
 import { PageHeroComponent } from '../../../shared/page-hero/page-hero.component';
@@ -20,6 +21,7 @@ import { PageHeroComponent } from '../../../shared/page-hero/page-hero.component
 export class DetalleIncidenciaComponent {
   private readonly service = inject(IncidenciasService);
   private readonly auth = inject(AuthService);
+  private readonly costos = inject(CostosMantenimientoService);
   private readonly id = toSignal(
     inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id'))),
     { initialValue: null }
@@ -83,6 +85,7 @@ export class DetalleIncidenciaComponent {
 
   diagnostico = signal('');
   acciones = signal('');
+  costoIntervencion = signal('');
   errorValidacion = signal<string | null>(null);
   aceptacionError = signal<string | null>(null);
   aceptando = signal(false);
@@ -385,6 +388,17 @@ export class DetalleIncidenciaComponent {
       if (incidenciaConfirmada.estado.trim().toLowerCase() !== 'solucionada') {
         throw new Error(
           'El backend no confirmó la incidencia en estado Solucionada.'
+        );
+      }
+
+      const montoCosto = Number(this.costoIntervencion());
+      if (!Number.isNaN(montoCosto) && montoCosto > 0) {
+        this.costos.guardarCostoPorOrigen(
+          'CORRECTIVO',
+          Number(idActual),
+          montoCosto,
+          new Date().toISOString(),
+          this.auth.usuario()?.nombre || 'Equipo de Mantenimiento'
         );
       }
 

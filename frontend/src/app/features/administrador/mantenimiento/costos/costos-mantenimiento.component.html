@@ -1,0 +1,598 @@
+<div class="costos-shell">
+  @if (activoId() === null) {
+    <div class="costos-header">
+      <a class="volver-link" routerLink="/administrador/mantenimiento">← VOLVER A MANTENIMIENTO</a>
+      <h1 class="costos-title">Costos de mantenimiento</h1>
+      <p class="costos-subtitle">Identifica los activos con mayor gasto en el período seleccionado.</p>
+    </div>
+
+    <section class="glass-panel">
+      <div class="toolbar-row">
+        <div class="toolbar-left">
+          <span class="section-label">COSTOS POR ACTIVO</span>
+          <span class="count-pill">{{ ranking().length }} activos</span>
+        </div>
+        <div class="toolbar-right">
+          <div class="periodo-pills">
+            <span class="periodo-label">Período:</span>
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active]="periodoSeleccionado() === '3m'"
+              (click)="seleccionarPeriodo('3m')"
+            >
+              Últimos 3 meses
+            </button>
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active]="periodoSeleccionado() === '6m'"
+              (click)="seleccionarPeriodo('6m')"
+            >
+              Últimos 6 meses
+            </button>
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active]="periodoSeleccionado() === 'anio'"
+              (click)="seleccionarPeriodo('anio')"
+            >
+              Este año
+            </button>
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active]="periodoSeleccionado() === 'personalizado'"
+              (click)="seleccionarPeriodo('personalizado')"
+            >
+              Personalizado
+            </button>
+          </div>
+          <div class="rango-texto">
+            {{ formatearFechaLatam(rangoActivo().desde) }} – {{ formatearFechaLatam(rangoActivo().hasta) }}
+          </div>
+        </div>
+      </div>
+
+      @if (periodoSeleccionado() === 'personalizado') {
+        <div class="custom-range-bar">
+          <label class="range-field">
+            <span>Desde</span>
+            <input
+              type="date"
+              [ngModel]="rangoPersonalizado().desde"
+              (ngModelChange)="actualizarCampoPersonalizado('desde', $event)"
+            />
+          </label>
+          <label class="range-field">
+            <span>Hasta</span>
+            <input
+              type="date"
+              [ngModel]="rangoPersonalizado().hasta"
+              (ngModelChange)="actualizarCampoPersonalizado('hasta', $event)"
+            />
+          </label>
+          <button type="button" class="btn-primary-sm" (click)="aplicarRangoPersonalizado()">
+            Aplicar período
+          </button>
+          @if (errorRango()) {
+            <span class="range-error">{{ errorRango() }}</span>
+          }
+        </div>
+      }
+
+      @if (cargando()) {
+        <div class="estado-carga">Consultando costos por activo...</div>
+      } @else if (error()) {
+        <div class="estado-error">
+          <p>{{ error() }}</p>
+          <button type="button" class="btn-primary-sm" (click)="cargarDatos(true)">Reintentar</button>
+        </div>
+      } @else {
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">TOTAL DEL PERIODO</span>
+            <strong class="kpi-value">
+              {{ cantidadConCostoTotal() > 0 ? 'S/ ' + formatearMoneda(totalPeriodo()) : 'Sin datos' }}
+            </strong>
+            <span class="kpi-sub">
+              {{ cantidadConCostoTotal() > 0 ? 'Suma de costos autorizados' : 'No hay costos en el período' }}
+            </span>
+          </article>
+
+          <article class="kpi-card">
+            <span class="kpi-label">INTERVENCIONES CON COSTO</span>
+            <strong class="kpi-value">{{ cantidadConCostoTotal() }}</strong>
+            <span class="kpi-sub">
+              En {{ activosConCostoCount() }} {{ activosConCostoCount() === 1 ? 'activo' : 'activos' }} del condominio
+            </span>
+          </article>
+
+          <article class="kpi-card">
+            <span class="kpi-label">MAYOR GASTO</span>
+            <strong class="kpi-value">
+              {{ mayorGasto() ? 'S/ ' + formatearMoneda(mayorGasto()!.totalCosto) : 'Sin datos' }}
+            </strong>
+            <span class="kpi-sub">
+              @if (mayorGasto()) {
+                {{ mayorGasto()!.nombre }} · {{ mayorGasto()!.porcentajeParticipacion }}% del total
+              } @else {
+                No se calculan valores ficticios
+              }
+            </span>
+          </article>
+        </div>
+
+        @if (ranking().length === 0) {
+          <div class="empty-box">
+            <div class="empty-dash">—</div>
+            <h2>No hay activos registrados para consultar</h2>
+            <p>Registra activos o selecciona otro período para visualizar el ranking de costos.</p>
+          </div>
+        } @else {
+          <div class="tabla-wrap">
+            <table class="costos-table">
+              <thead>
+                <tr>
+                  <th>ACTIVO</th>
+                  <th>CATEGORÍA</th>
+                  <th>INTERVENCIONES</th>
+                  <th>PARTICIPACIÓN</th>
+                  <th class="col-right">COSTO ACUMULADO</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of ranking(); track item.activoId; let idx = $index) {
+                  <tr class="clickable-row" (click)="verDetalle(item.activoId)">
+                    <td>
+                      <div class="activo-nombre">{{ item.nombre }}</div>
+                      <div class="activo-meta">{{ item.codigo }} · {{ item.ubicacion }}</div>
+                    </td>
+                    <td>
+                      <span class="cat-badge">{{ item.categoria | uppercase }}</span>
+                    </td>
+                    <td class="td-muted">
+                      {{ item.cantidadIntervenciones }}
+                      {{ item.cantidadIntervenciones === 1 ? 'intervención' : 'intervenciones' }}
+                    </td>
+                    <td>
+                      <div class="participacion-cell">
+                        <div class="progress-track">
+                          <div
+                            class="progress-fill"
+                            [class.top-fill]="idx === 0 && item.totalCosto > 0"
+                            [style.width.%]="item.porcentajeParticipacion"
+                          ></div>
+                        </div>
+                        <span class="pct-text">{{ item.porcentajeParticipacion }}%</span>
+                      </div>
+                    </td>
+                    <td class="col-right">
+                      <div class="costo-accion">
+                        @if (item.cantidadConCosto > 0) {
+                          <strong class="monto-strong">S/ {{ formatearMoneda(item.totalCosto) }}</strong>
+                        } @else {
+                          <span class="sin-costo-pill">SIN COSTO</span>
+                        }
+                        <a
+                          class="detalle-link"
+                          [routerLink]="['/administrador/mantenimiento/costos', item.activoId]"
+                          (click)="$event.stopPropagation()"
+                        >
+                          VER DETALLE ›
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="footer-note">
+            Solo se suman costos autorizados registrados en las intervenciones. Ordenado de mayor a menor gasto.
+          </p>
+        }
+      }
+    </section>
+  } @else {
+    <div class="costos-header">
+      <a class="volver-link" routerLink="/administrador/mantenimiento/costos">← VOLVER A COSTOS</a>
+      <h1 class="costos-title">{{ activoDetalle()?.nombre || 'Detalle de costos del activo' }}</h1>
+      @if (activoDetalle()) {
+        <p class="costos-subtitle">
+          {{ activoDetalle()!.codigo }} · {{ activoDetalle()!.ubicacion }} · {{ activoDetalle()!.categoria }}
+        </p>
+      }
+    </div>
+
+    <section class="glass-panel">
+      <div class="toolbar-row">
+        <div class="toolbar-left">
+          <div class="tabs-pill">
+            <a
+              class="tab-btn"
+              [routerLink]="['/administrador/mantenimiento/historial', activoId()]"
+            >
+              HISTORIAL
+            </a>
+            <span class="tab-btn active">COSTOS</span>
+          </div>
+          @if (activoDetalle()) {
+            <button type="button" class="btn-registrar-header" (click)="abrirModalCosto()">
+              + REGISTRAR COSTO
+            </button>
+          }
+        </div>
+
+        <div class="toolbar-right">
+          <div class="periodo-pills">
+            <span class="periodo-label">Período:</span>
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active]="periodoSeleccionado() === '3m'"
+              (click)="seleccionarPeriodo('3m')"
+            >
+              Últimos 3 meses
+            </button>
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active]="periodoSeleccionado() === '6m'"
+              (click)="seleccionarPeriodo('6m')"
+            >
+              Últimos 6 meses
+            </button>
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active]="periodoSeleccionado() === 'anio'"
+              (click)="seleccionarPeriodo('anio')"
+            >
+              Este año
+            </button>
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active]="periodoSeleccionado() === 'personalizado'"
+              (click)="seleccionarPeriodo('personalizado')"
+            >
+              Personalizado
+            </button>
+          </div>
+          <div class="rango-texto">
+            {{ formatearFechaLatam(rangoActivo().desde) }} – {{ formatearFechaLatam(rangoActivo().hasta) }}
+          </div>
+        </div>
+      </div>
+
+      @if (periodoSeleccionado() === 'personalizado') {
+        <div class="custom-range-bar">
+          <label class="range-field">
+            <span>Desde</span>
+            <input
+              type="date"
+              [ngModel]="rangoPersonalizado().desde"
+              (ngModelChange)="actualizarCampoPersonalizado('desde', $event)"
+            />
+          </label>
+          <label class="range-field">
+            <span>Hasta</span>
+            <input
+              type="date"
+              [ngModel]="rangoPersonalizado().hasta"
+              (ngModelChange)="actualizarCampoPersonalizado('hasta', $event)"
+            />
+          </label>
+          <button type="button" class="btn-primary-sm" (click)="aplicarRangoPersonalizado()">
+            Aplicar período
+          </button>
+          @if (errorRango()) {
+            <span class="range-error">{{ errorRango() }}</span>
+          }
+        </div>
+      }
+
+      @if (cargando()) {
+        <div class="estado-carga">Consultando detalle de costos...</div>
+      } @else if (error()) {
+        <div class="estado-error">
+          <p>{{ error() }}</p>
+          <button type="button" class="btn-primary-sm" (click)="cargarDatos(true)">Reintentar</button>
+        </div>
+      } @else if (!activoDetalle()) {
+        <div class="empty-box">
+          <div class="empty-dash">—</div>
+          <h2>No se encontró el activo solicitado</h2>
+          <p>Verifica el identificador del activo o vuelve al listado general de costos.</p>
+          <a class="btn-outline" routerLink="/administrador/mantenimiento/costos">VOLVER A COSTOS</a>
+        </div>
+      } @else {
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">
+              {{ activoDetalle()!.cantidadSinCosto > 0 ? 'TOTAL REGISTRADO' : 'TOTAL ACUMULADO' }}
+            </span>
+            <strong class="kpi-value">
+              {{
+                activoDetalle()!.cantidadConCosto > 0
+                  ? 'S/ ' + formatearMoneda(activoDetalle()!.totalCosto)
+                  : 'Sin datos'
+              }}
+            </strong>
+            <span class="kpi-sub">
+              @if (activoDetalle()!.cantidadConCosto > 0) {
+                {{
+                  activoDetalle()!.cantidadSinCosto > 0
+                    ? 'Solo intervenciones con costo autorizado'
+                    : 'Período ' + formatearFechaLatam(rangoActivo().desde) + ' – ' + formatearFechaLatam(rangoActivo().hasta)
+                }}
+              } @else {
+                No hay costos en el período
+              }
+            </span>
+          </article>
+
+          <article class="kpi-card">
+            <span class="kpi-label">INTERVENCIONES CON COSTO</span>
+            <strong class="kpi-value">
+              @if (activoDetalle()!.cantidadConCosto === 0) {
+                0
+              } @else if (activoDetalle()!.cantidadSinCosto > 0) {
+                {{ activoDetalle()!.cantidadConCosto }} de {{ activoDetalle()!.cantidadIntervenciones }}
+              } @else {
+                {{ activoDetalle()!.cantidadConCosto }}
+              }
+            </strong>
+            <span class="kpi-sub">
+              @if (activoDetalle()!.cantidadConCosto === 0 && activoDetalle()!.cantidadIntervenciones === 0) {
+                Ninguna intervención con costo
+              } @else if (activoDetalle()!.cantidadSinCosto > 0) {
+                {{ activoDetalle()!.cantidadSinCosto }}
+                {{ activoDetalle()!.cantidadSinCosto === 1 ? 'intervención sin costo registrado' : 'intervenciones sin costo registrado' }}
+              } @else {
+                Todas las intervenciones tienen costo
+              }
+            </span>
+          </article>
+
+          <article class="kpi-card">
+            <span class="kpi-label">COSTO PROMEDIO</span>
+            <strong class="kpi-value">
+              {{
+                activoDetalle()!.cantidadConCosto > 0
+                  ? 'S/ ' + formatearMoneda(promedioDetalle())
+                  : 'Sin datos'
+              }}
+            </strong>
+            <span class="kpi-sub">
+              {{
+                activoDetalle()!.cantidadConCosto > 0
+                  ? 'Calculado solo con costos registrados'
+                  : 'No se calculan valores ficticios'
+              }}
+            </span>
+          </article>
+        </div>
+
+        @if (confirmacionRegistro()) {
+          <div class="banner-exito">
+            ✓ Costo de S/ {{ confirmacionRegistro()!.monto }} registrado en {{ confirmacionRegistro()!.codigo }} ·
+            {{ confirmacionRegistro()!.descripcion }}. El total del activo se actualizó.
+          </div>
+        }
+
+        @if (activoDetalle()!.cantidadSinCosto > 0) {
+          <div class="banner-alerta">
+            ▲ Información incompleta: {{ activoDetalle()!.cantidadSinCosto }}
+            {{ activoDetalle()!.cantidadSinCosto === 1 ? 'intervención del período no tiene' : 'intervenciones del período no tienen' }}
+            costo registrado. No se incluye en el total ni se estima un valor. Usa REGISTRAR para completarlo.
+          </div>
+        }
+
+        @if (activoDetalle()!.intervenciones.length === 0) {
+          <div class="empty-box">
+            <div class="empty-dash">—</div>
+            <h2>Este activo no tiene costos registrados en el periodo</h2>
+            <p>
+              No se encontraron intervenciones con costo autorizado entre
+              {{ formatearFechaLatam(rangoActivo().desde) }} y {{ formatearFechaLatam(rangoActivo().hasta) }}.
+              Prueba con otro periodo o revisa su historial.
+            </p>
+            <a class="btn-outline" [routerLink]="['/administrador/mantenimiento/historial', activoId()]">
+              VER HISTORIAL DEL ACTIVO
+            </a>
+          </div>
+          <p class="footer-note">
+            El sistema informa la ausencia de datos y no muestra montos en cero ni estimados.
+          </p>
+        } @else {
+          <div class="tabla-wrap">
+            <table class="costos-table">
+              <thead>
+                <tr>
+                  <th>FECHA</th>
+                  <th>CÓDIGO</th>
+                  <th>TIPO</th>
+                  <th>DESCRIPCIÓN</th>
+                  <th>RESPONSABLE</th>
+                  <th class="col-right">COSTO</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (interv of activoDetalle()!.intervenciones; track interv.clave) {
+                  <tr>
+                    <td class="td-fecha">{{ formatearFechaCorta(interv.fecha) }}</td>
+                    <td class="td-codigo">{{ interv.codigo }}</td>
+                    <td>
+                      <span
+                        class="tipo-badge"
+                        [class.correctivo]="interv.origen === 'CORRECTIVO'"
+                        [class.preventivo]="interv.origen === 'PREVENTIVO'"
+                      >
+                        {{ interv.origen }}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="activo-nombre">{{ interv.descripcion }}</div>
+                      <div class="activo-meta">{{ interv.subtitulo }}</div>
+                    </td>
+                    <td class="td-muted">{{ interv.responsable }}</td>
+                    <td class="col-right">
+                      @if (interv.costo !== null && interv.costo > 0) {
+                        <strong class="monto-strong">S/ {{ formatearMoneda(interv.costo) }}</strong>
+                      } @else {
+                        <div class="sin-costo-actions">
+                          <span class="sin-costo-pill">SIN COSTO</span>
+                          <button type="button" class="btn-registrar-inline" (click)="abrirModalCosto(interv.clave)">
+                            REGISTRAR
+                          </button>
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+
+            <div class="tabla-total-footer">
+              <span>
+                TOTAL REGISTRADO · {{ activoDetalle()!.cantidadConCosto }} DE
+                {{ activoDetalle()!.cantidadIntervenciones }} INTERVENCIONES
+              </span>
+              <strong>
+                {{
+                  activoDetalle()!.cantidadConCosto > 0
+                    ? 'S/ ' + formatearMoneda(activoDetalle()!.totalCosto)
+                    : 'Sin datos'
+                }}
+              </strong>
+            </div>
+          </div>
+
+          <p class="footer-note">
+            @if (confirmacionRegistro()?.comprobante) {
+              Costo registrado con comprobante {{ confirmacionRegistro()!.comprobante }}.
+            } @else if (activoDetalle()!.cantidadSinCosto > 0) {
+              Las intervenciones sin costo se muestran para trazabilidad, pero no se suman. Regístralas en la intervención para completar el total.
+            } @else {
+              El total suma solo los costos autorizados de las intervenciones dentro del período seleccionado.
+            }
+          </p>
+        }
+      }
+    </section>
+  }
+
+  @if (modalAbierto()) {
+    <div class="modal-backdrop" (click)="cerrarModalCosto()">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <h2 class="modal-title">REGISTRAR COSTO DE INTERVENCIÓN</h2>
+            <p class="modal-sub">{{ activoDetalle()?.nombre }} · {{ activoDetalle()?.codigo }}</p>
+          </div>
+          <button type="button" class="modal-close" (click)="cerrarModalCosto()">×</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Intervención *</label>
+            <select
+              [ngModel]="modalClaveIntervencion()"
+              (ngModelChange)="alCambiarIntervencionModal($event)"
+              [disabled]="intervencionesSinCosto().length === 0"
+            >
+              @if (intervencionesSinCosto().length === 0) {
+                <option value="">No hay intervenciones sin costo en este período</option>
+              } @else {
+                @for (item of intervencionesSinCosto(); track item.clave) {
+                  <option [value]="item.clave">
+                    {{ item.codigo }} · {{ item.descripcion }} · {{ formatearFechaCorta(item.fecha) }}
+                  </option>
+                }
+              }
+            </select>
+            <span class="field-hint">Solo se listan incidencias y mantenimientos de este activo sin costo registrado.</span>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Monto (S/) *</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="320.00"
+                [class.input-error]="modalMontoInvalido()"
+                [ngModel]="modalMonto()"
+                (ngModelChange)="modalMonto.set($event); modalMontoTocado.set(true)"
+                (blur)="modalMontoTocado.set(true)"
+              />
+              @if (modalMontoInvalido()) {
+                <span class="field-error">Ingresa un monto mayor a 0</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label>Fecha del gasto *</label>
+              <input
+                type="date"
+                [ngModel]="modalFechaGasto()"
+                (ngModelChange)="modalFechaGasto.set($event)"
+              />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Proveedor o responsable</label>
+              <input
+                type="text"
+                placeholder="Mantenimiento Prueba"
+                [ngModel]="modalResponsable()"
+                (ngModelChange)="modalResponsable.set($event)"
+              />
+            </div>
+
+            <div class="form-group">
+              <label>N° de comprobante (opcional)</label>
+              <input
+                type="text"
+                placeholder="F001-000245"
+                [ngModel]="modalComprobante()"
+                (ngModelChange)="modalComprobante.set($event)"
+              />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Nota (opcional)</label>
+            <input
+              type="text"
+              placeholder="Ej. Cambio de presostato y calibración."
+              [ngModel]="modalNota()"
+              (ngModelChange)="modalNota.set($event)"
+            />
+          </div>
+
+          <div class="modal-info-box">
+            ℹ El costo queda vinculado a la intervención y se suma al total del activo en su período.
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-cancelar" (click)="cerrarModalCosto()">CANCELAR</button>
+          <button
+            type="button"
+            class="btn-guardar"
+            [disabled]="!modalValido()"
+            (click)="guardarCostoModal()"
+          >
+            GUARDAR COSTO
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

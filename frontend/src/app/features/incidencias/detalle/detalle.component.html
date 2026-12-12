@@ -83,6 +83,15 @@
         placeholder="Ej: Se realizó el desmontaje de la pieza, cambio de repuesto y prueba de funcionamiento..."></textarea>
     </label>
 
+    <label class="field">
+      <span>Costo de la intervención S/ (opcional)</span>
+      <input type="number" step="0.01" min="0" class="control" [(ngModel)]="costoIntervencion"
+        placeholder="Ej: 1200.00" />
+      <small class="evidencias-pendientes" role="note">
+        Monto total de la reparación. Se suma a los costos del activo asociado a la incidencia.
+      </small>
+    </label>
+
     <fieldset class="field">
       <span>Evidencias fotográficas / documentales (PNG, JPG, PDF - Máx. 3)</span>
       <div class="evidencias-upload-box" (dragover)="$event.preventDefault()" (drop)="onDropArchivos($event)">

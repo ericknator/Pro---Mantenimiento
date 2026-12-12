@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PageHeroComponent } from '../../../shared/page-hero/page-hero.component';
 import { PreventivosService } from '../../../core/services/preventivos.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { CostosMantenimientoService } from '../../../core/services/costos-mantenimiento.service';
 import {
   IntervencionPreventivaApi,
   TareaPreventiva,
@@ -46,6 +47,7 @@ export class DetalleTareaComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly preventivos = inject(PreventivosService);
   private readonly auth = inject(AuthService);
+  private readonly costos = inject(CostosMantenimientoService);
 
   readonly id = signal<string | null>(null);
   readonly tarea = signal<TareaPreventiva | null>(null);
@@ -63,6 +65,7 @@ export class DetalleTareaComponent implements OnInit, OnDestroy {
   readonly fechaEjecucion = signal('');
   readonly diagnostico = signal('');
   readonly trabajoEfectuado = signal('');
+  readonly costoIntervencion = signal('');
   readonly errorValidacion = signal<string | null>(null);
   readonly guardando = signal(false);
   readonly iniciandoAtencion = signal(false);
@@ -411,6 +414,17 @@ export class DetalleTareaComponent implements OnInit, OnDestroy {
         observaciones: this.diagnostico(),
         fechaEjecucion,
       }, this.archivos());
+
+      const montoCosto = Number(this.costoIntervencion());
+      if (!Number.isNaN(montoCosto) && montoCosto > 0 && intervencion.id) {
+        this.costos.guardarCostoPorOrigen(
+          'PREVENTIVO',
+          intervencion.id,
+          montoCosto,
+          fechaEjecucion,
+          this.usuario()?.nombre || 'Equipo de Mantenimiento'
+        );
+      }
 
       // Relee el estado persistido. No se fuerza EJECUTADA a partir del POST.
       const tareaPersistida = await this.preventivos.consultarDetalleBackend(tarea.id);

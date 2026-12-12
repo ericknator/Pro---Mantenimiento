@@ -62,8 +62,14 @@ export interface IntervencionPreventivaApi {
     nombres?: string;
     apellidos?: string;
   } | null;
+  proveedor?: {
+    id?: number;
+    razonSocial?: string | null;
+    nombre?: string | null;
+  } | null;
   accionesRealizadas: string;
   observaciones?: string | null;
+  costo?: number | null;
   ejecutadoEn: string;
   creadoEn: string;
 }
