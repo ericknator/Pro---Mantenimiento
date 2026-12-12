@@ -7,6 +7,29 @@ import {
   AlertaInterna,
   AlertasInternasService,
 } from '../../core/services/alertas-internas.service';
+import { AuthService } from '../../core/services/auth.service';
+
+export interface AccionRealizadaLocal {
+  id: number;
+  alertaId: number;
+  tipo: string;
+  descripcion: string;
+  fechaHora: string;
+  registradoPor: string;
+  registradaEn: string;
+  reciente?: boolean;
+}
+
+export interface EventoTimelineAlerta {
+  id: string;
+  color: 'verde' | 'ambar' | 'azul' | 'rojo';
+  fechaTexto: string;
+  titulo: string;
+  detalle?: string;
+  pie: string;
+  resaltado?: boolean;
+  orden: string;
+}
 
 @Component({
   selector: 'app-bandeja-alertas',
@@ -16,6 +39,7 @@ import {
 })
 export class BandejaAlertasComponent implements OnInit {
   private readonly alertasService = inject(AlertasInternasService);
+  private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -28,6 +52,39 @@ export class BandejaAlertasComponent implements OnInit {
   readonly procesando = signal(false);
   readonly errorAccion = signal<string | null>(null);
   readonly observacionCierre = signal('Situación atendida y controlada por seguridad.');
+
+  readonly modoRegistrarAccion = signal(false);
+  readonly tiposAccion = [
+    'Verificación en el lugar',
+    'Contención / medida preventiva',
+    'Coordinación con mantenimiento',
+    'Comunicación con residente',
+    'Cierre / seguimiento',
+    'Otro',
+  ];
+  readonly tipoAccion = signal('Verificación en el lugar');
+  readonly descripcionAccion = signal('');
+  readonly descripcionTocada = signal(false);
+  readonly fechaHoraAccion = signal('');
+  readonly accionesRegistradas = signal<AccionRealizadaLocal[]>([]);
+  readonly bannerAccionExito = signal<string | null>(null);
+
+  readonly actorNombre = computed(
+    () => this.authService.usuario()?.nombre ?? 'Portería Seguridad'
+  );
+
+  readonly descripcionInvalida = computed(
+    () => this.descripcionTocada() && !this.descripcionAccion().trim()
+  );
+
+  readonly formularioAccionValido = computed(
+    () =>
+      Boolean(
+        this.tipoAccion().trim() &&
+          this.descripcionAccion().trim() &&
+          this.fechaHoraAccion().trim()
+      )
+  );
 
   readonly emitidasCount = computed(() =>
     this.alertas().filter((a) => this.codigoEstado(a) === 'EMITIDA').length
@@ -62,6 +119,7 @@ export class BandejaAlertasComponent implements OnInit {
         }
       } else {
         this.alertaSeleccionada.set(null);
+        this.modoRegistrarAccion.set(false);
       }
     });
   }
@@ -72,15 +130,146 @@ export class BandejaAlertasComponent implements OnInit {
 
   seleccionarAlerta(alerta: AlertaInterna): void {
     this.alertaSeleccionada.set(alerta);
+    this.modoRegistrarAccion.set(false);
     this.errorAccion.set(null);
+    this.bannerAccionExito.set(null);
     this.observacionCierre.set('Situación atendida y controlada por seguridad.');
     void this.router.navigate([], { queryParams: { id: alerta.id } });
   }
 
   deseleccionarAlerta(): void {
     this.alertaSeleccionada.set(null);
+    this.modoRegistrarAccion.set(false);
     this.errorAccion.set(null);
+    this.bannerAccionExito.set(null);
     void this.router.navigate([], { queryParams: {} });
+  }
+
+  abrirRegistroAccion(): void {
+    this.modoRegistrarAccion.set(true);
+    this.tipoAccion.set('Verificación en el lugar');
+    this.descripcionAccion.set('');
+    this.descripcionTocada.set(false);
+    this.bannerAccionExito.set(null);
+    this.fechaHoraAccion.set(this.ahoraLimaInput());
+  }
+
+  cerrarRegistroAccion(): void {
+    this.modoRegistrarAccion.set(false);
+    this.bannerAccionExito.set(null);
+  }
+
+  onDescripcionInput(valor: string): void {
+    this.descripcionAccion.set(valor);
+    this.descripcionTocada.set(true);
+  }
+
+  marcarDescripcionTocada(): void {
+    this.descripcionTocada.set(true);
+  }
+
+  guardarAccion(): void {
+    const alerta = this.alertaSeleccionada();
+    this.descripcionTocada.set(true);
+
+    if (!alerta || !this.formularioAccionValido()) {
+      return;
+    }
+
+    const ahoraInput = this.ahoraLimaInput();
+    const horaRegistro = ahoraInput.slice(11, 16);
+    const nueva: AccionRealizadaLocal = {
+      id: Date.now(),
+      alertaId: alerta.id,
+      tipo: this.tipoAccion().trim(),
+      descripcion: this.descripcionAccion().trim(),
+      fechaHora: this.fechaHoraAccion().trim(),
+      registradoPor: this.actorNombre(),
+      registradaEn: horaRegistro,
+      reciente: true,
+    };
+
+    this.accionesRegistradas.update((actuales) => [
+      nueva,
+      ...actuales.map((a) => ({ ...a, reciente: false })),
+    ]);
+
+    this.bannerAccionExito.set(
+      `Acción registrada y asociada al historial de la alerta ${this.codigoFormateado(alerta)} · ${horaRegistro}`
+    );
+    this.tipoAccion.set('');
+    this.descripcionAccion.set('');
+    this.descripcionTocada.set(false);
+    this.fechaHoraAccion.set(ahoraInput);
+  }
+
+  timelineAlerta(alerta: AlertaInterna): EventoTimelineAlerta[] {
+    const eventos: EventoTimelineAlerta[] = [];
+
+    eventos.push({
+      id: `emitida-${alerta.id}`,
+      color: 'rojo',
+      fechaTexto: this.formatearFechaHoraLinea(alerta.fechaEmision),
+      titulo: `Alerta emitida · ${alerta.tipoAlerta.nombre}`,
+      pie: 'Residente Prueba',
+      orden: alerta.fechaEmision || '',
+    });
+
+    if (this.esPasoCompletado(alerta, 2)) {
+      const fRec = alerta.fechaRecepcion || alerta.actualizadoEn;
+      eventos.push({
+        id: `recibida-${alerta.id}`,
+        color: 'azul',
+        fechaTexto: this.formatearFechaHoraLinea(fRec),
+        titulo: 'Recepción confirmada por portería',
+        pie: this.actorNombre(),
+        orden: fRec || '',
+      });
+    }
+
+    if (this.esPasoCompletado(alerta, 3)) {
+      eventos.push({
+        id: `atencion-${alerta.id}`,
+        color: 'ambar',
+        fechaTexto: this.formatearFechaHoraLinea(alerta.actualizadoEn),
+        titulo: 'Estado actualizado a EN ATENCIÓN',
+        pie: this.actorNombre(),
+        orden: alerta.actualizadoEn || '',
+      });
+    }
+
+    if (this.esPasoCompletado(alerta, 4)) {
+      eventos.push({
+        id: `atendida-${alerta.id}`,
+        color: 'verde',
+        fechaTexto: this.formatearFechaHoraLinea(alerta.actualizadoEn),
+        titulo: 'Estado actualizado a ATENDIDA',
+        pie: this.actorNombre(),
+        orden: alerta.actualizadoEn || '',
+      });
+    }
+
+    for (const acc of this.accionesRegistradas()) {
+      if (acc.alertaId !== alerta.id) {
+        continue;
+      }
+      eventos.push({
+        id: `accion-${acc.id}`,
+        color: 'verde',
+        fechaTexto: this.formatearFechaHoraLinea(acc.fechaHora),
+        titulo: `Acción: ${acc.tipo}`,
+        detalle: acc.descripcion,
+        pie: `${acc.registradoPor} · registrada ${acc.registradaEn}`,
+        resaltado: acc.reciente,
+        orden: `9999-${acc.id}`,
+      });
+    }
+
+    return eventos.sort((a, b) => b.orden.localeCompare(a.orden));
+  }
+
+  codigoFormateado(alerta: AlertaInterna): string {
+    return `ALT-2026-${String(alerta.id).padStart(4, '0')}`;
   }
 
   async cargarBandeja(): Promise<void> {
@@ -184,5 +373,32 @@ export class BandejaAlertasComponent implements OnInit {
       return cod === 'ATENDIDA';
     }
     return false;
+  }
+
+  private ahoraLimaInput(): string {
+    const partes = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Lima',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date());
+
+    const get = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? '00';
+    const hora = get('hour') === '24' ? '00' : get('hour');
+    return `${get('year')}-${get('month')}-${get('day')}T${hora}:${get('minute')}`;
+  }
+
+  private formatearFechaHoraLinea(valor: string | null | undefined): string {
+    if (!valor) {
+      return '—';
+    }
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(valor.trim());
+    if (!match) {
+      return valor;
+    }
+    return `${match[4]}:${match[5]} · ${match[3]}/${match[2]}/${match[1]}`;
   }
 }

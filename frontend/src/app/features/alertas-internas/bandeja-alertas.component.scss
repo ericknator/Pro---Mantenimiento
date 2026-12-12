@@ -493,6 +493,10 @@
       background: #15803d;
     }
   }
+
+  &--accion {
+    margin-top: 10px;
+  }
 }
 
 .btn-cancelar {
@@ -612,6 +616,162 @@
       margin: 4px 0;
       line-height: 1.4;
     }
+  }
+}
+
+.banner-exito-top {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  border-radius: 14px;
+  padding: 11px 16px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 18px;
+}
+
+.accion-sub {
+  margin: 4px 0 16px 0;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.accion-field {
+  margin-bottom: 14px;
+}
+
+.accion-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+
+  @media (max-width: 560px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.accion-label {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 5px;
+
+  span {
+    color: #ef4444;
+  }
+}
+
+.accion-input {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 0.82rem;
+  font-family: inherit;
+  color: #0f172a;
+  background: #ffffff;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: none;
+    border-color: #2563eb;
+  }
+
+  &--textarea {
+    resize: vertical;
+  }
+
+  &--error {
+    border-color: #dc2626;
+  }
+
+  &--readonly {
+    background: #f8fafc;
+    color: #475569;
+  }
+}
+
+.accion-error {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #dc2626;
+}
+
+.timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.timeline-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid #f1f5f9;
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: #ffffff;
+
+  &--resaltado {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+  }
+}
+
+.timeline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+
+  &--verde {
+    background: #16a34a;
+  }
+
+  &--ambar {
+    background: #f59e0b;
+  }
+
+  &--azul {
+    background: #2563eb;
+  }
+
+  &--rojo {
+    background: #ef4444;
+  }
+}
+
+.timeline-card {
+  min-width: 0;
+
+  .timeline-fecha {
+    display: block;
+    font-size: 0.7rem;
+    color: #64748b;
+    margin-bottom: 2px;
+  }
+
+  h4 {
+    margin: 0 0 3px 0;
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .timeline-desc {
+    margin: 0 0 4px 0;
+    font-size: 0.78rem;
+    color: #334155;
+    line-height: 1.4;
+  }
+
+  .timeline-pie {
+    font-size: 0.72rem;
+    color: #94a3b8;
   }
 }
 
