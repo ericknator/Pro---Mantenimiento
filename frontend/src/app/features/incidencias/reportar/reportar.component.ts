@@ -131,6 +131,11 @@ export class ReportarComponent {
       return;
     }
 
+    this.form.patchValue({
+      ubicacion: this.form.controls.ubicacion.value.trim(),
+      descripcion: this.form.controls.descripcion.value.trim(),
+    });
+
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;

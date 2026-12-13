@@ -18,7 +18,7 @@ try {
     compilerOptions: { rootDir: join(frontend, 'src'), outDir: join(out, 'compiled'),
       module: 'CommonJS', moduleResolution: 'node', importHelpers: false, declaration: false },
     angularCompilerOptions: { strictTemplates: true },
-    files: [join(frontend, 'src/app/features/administrador/mantenimiento/costos/costos-mantenimiento.component.ts'), join(frontend, 'src/app/features/alertas-internas/bandeja-alertas.component.ts')], include: [], exclude: [],
+    files: [join(frontend, 'src/app/features/administrador/mantenimiento/costos/costos-mantenimiento.component.ts'), join(frontend, 'src/app/features/alertas-internas/bandeja-alertas.component.ts'), join(frontend, 'src/app/features/incidencias/reportar/reportar.component.ts')], include: [], exclude: [],
   }));
   ejecutar([join(frontend, 'node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js'), '-p', config]);
   ejecutar(['--test', '--test-isolation=none', '--test-reporter=tap', join(__dirname, 'integracion.test.cjs')],
