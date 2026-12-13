@@ -7,6 +7,8 @@ import { auth } from './firebase.config';
 import { ActivoApi } from '../../models/activo.model';
 import { IncidenciaApi } from '../../models/incidencia.model';
 import { IntervencionPreventivaApi, TareaPreventivaApi } from '../../models/tarea-preventiva.model';
+import { costoConfirmado, fechaCivilCosto, fechaHoyCostosLima, rangoCostos } from '../../shared/costos/periodos-costos';
+import { errorPeriodo, esFechaCivil } from '../../shared/filtro-periodo/periodo-consulta';
 
 export type PeriodoCostoKey = '3m' | '6m' | 'anio' | 'personalizado';
 
@@ -75,23 +77,17 @@ export class CostosMantenimientoService {
   private cacheIntervenciones: IntervencionPreventivaApi[] = [];
   private cacheIncidencias: IncidenciaApi[] = [];
   private cargado = false;
+  private versionCarga = 0;
 
   calcularRango(tipo: PeriodoCostoKey, custom?: RangoPeriodo): RangoPeriodo {
-    if (tipo === 'personalizado' && custom?.desde && custom?.hasta) {
-      return { desde: custom.desde, hasta: custom.hasta };
-    }
-    const hoy = new Date();
-    const hasta = this.formatearFechaIso(hoy);
-    if (tipo === 'anio') {
-      return { desde: `${hoy.getFullYear()}-01-01`, hasta };
-    }
-    const meses = tipo === '3m' ? 3 : 6;
-    const inicio = new Date(hoy.getFullYear(), hoy.getMonth() - meses, hoy.getDate());
-    return { desde: this.formatearFechaIso(inicio), hasta };
+    return rangoCostos(tipo, custom);
   }
 
   async cargarDatosBase(forzar = false): Promise<void> {
     if (this.cargado && !forzar) return;
+    const version = ++this.versionCarga;
+    this.cargado = false;
+    this.cacheActivos = []; this.cacheTareas = []; this.cacheIntervenciones = []; this.cacheIncidencias = [];
     const headers = await this.obtenerHeaders();
     const [activosRes, tareasRes, intervRes, incRes] = await Promise.allSettled([
       firstValueFrom(this.http.get<ActivoApi[]>(`${API_BASE_URL}/activo`, { headers })),
@@ -100,23 +96,28 @@ export class CostosMantenimientoService {
       firstValueFrom(this.http.get<IncidenciaApi[]>(`${API_BASE_URL}/incidencia`, { headers })),
     ]);
 
-    if (
-      activosRes.status === 'rejected' &&
-      tareasRes.status === 'rejected' &&
-      intervRes.status === 'rejected' &&
-      incRes.status === 'rejected'
-    ) {
-      throw new Error('No se pudo conectar con el servidor para consultar los costos de mantenimiento.');
+    if (version !== this.versionCarga) throw new Error('La consulta fue sustituida por una actualización más reciente.');
+    if (activosRes.status === 'rejected' || tareasRes.status === 'rejected' ||
+        intervRes.status === 'rejected' || incRes.status === 'rejected') {
+      throw new Error('No se pudieron consultar todas las fuentes de costos. Reintenta; no se confirma ausencia de datos.');
     }
-
-    this.cacheActivos = activosRes.status === 'fulfilled' && Array.isArray(activosRes.value) ? activosRes.value : [];
-    this.cacheTareas = tareasRes.status === 'fulfilled' && Array.isArray(tareasRes.value) ? tareasRes.value : [];
-    this.cacheIntervenciones = intervRes.status === 'fulfilled' && Array.isArray(intervRes.value) ? intervRes.value : [];
-    this.cacheIncidencias = incRes.status === 'fulfilled' && Array.isArray(incRes.value) ? incRes.value : [];
+    for (const lista of [activosRes.value, tareasRes.value, intervRes.value, incRes.value]) {
+      if (!Array.isArray(lista) || lista.some(r => !r || typeof r.id !== 'number' || !Number.isSafeInteger(r.id) || r.id <= 0) ||
+          new Set(lista.map(r => r.id)).size !== lista.length) {
+        throw new Error('Una consulta devolvió registros incompletos o duplicados. No se pudieron verificar los costos.');
+      }
+    }
+    this.cacheActivos = activosRes.value;
+    this.cacheTareas = tareasRes.value;
+    this.cacheIntervenciones = intervRes.value;
+    this.cacheIncidencias = incRes.value;
     this.cargado = true;
   }
 
   obtenerRankingPorPeriodo(rango: RangoPeriodo): ResumenActivoCosto[] {
+    const error = errorPeriodo(rango);
+    if (error) throw new Error(error);
+    if (!this.cargado) throw new Error('Consulta nuevamente los costos antes de mostrar resultados.');
     const mapaLocal = this.leerCostosLocales();
     const mapaActivos = new Map<number, ActivoApi>();
     for (const activo of this.cacheActivos) {
@@ -134,7 +135,6 @@ export class CostosMantenimientoService {
 
     const agrupado = new Map<number, IntervencionCostoItem[]>();
     const tareasConIntervencion = new Set<number>();
-    const clavesVistas = new Set<string>();
 
     for (let idx = 0; idx < this.cacheIntervenciones.length; idx++) {
       const interv = this.cacheIntervenciones[idx];
@@ -144,37 +144,32 @@ export class CostosMantenimientoService {
       if (tareaId) tareasConIntervencion.add(tareaId);
       const tarea = tareaId ? mapaTareas.get(tareaId) : undefined;
       const activoId = tarea?.activo?.id;
-      if (!activoId) continue;
+      if (!activoId || !mapaActivos.has(activoId)) throw new Error('No se pudo asociar una intervención con su activo.');
 
-      const fecha = this.extraerFechaIso(interv.ejecutadoEn || interv.creadoEn);
+      const fecha = this.extraerFechaIso(interv.ejecutadoEn);
       if (!this.estaEnRango(fecha, rango)) continue;
 
-      const huella = `${activoId}-${tareaId ?? 0}-${fecha}-${(interv.accionesRealizadas || '').trim().toLowerCase()}`;
-      if (clavesVistas.has(huella)) continue;
-      clavesVistas.add(huella);
-
-      const idInterv = interv.id ?? tareaId ?? idx + 1;
-      const clave = interv.id ? `PREV-${interv.id}` : `PREV-T${tareaId ?? 0}-${idx}`;
+      const idInterv = interv.id!;
+      const clave = `PREV-${idInterv}`;
       const local = mapaLocal[clave];
-      const costoBackend = typeof interv.costo === 'number' && interv.costo > 0 ? interv.costo : null;
-      const costoFinal = local ? local.monto : costoBackend;
+      const costoFinal = costoConfirmado(interv.costo);
 
       const responsableBackend =
         interv.proveedor?.razonSocial ||
         interv.proveedor?.nombre ||
         [interv.ejecutorUsuario?.nombres, interv.ejecutorUsuario?.apellidos].filter(Boolean).join(' ') ||
-        'Equipo de Mantenimiento';
+        'Sin responsable informado';
 
       const item: IntervencionCostoItem = {
         clave,
         origen: 'PREVENTIVO',
         origenId: idInterv,
         activoId,
-        fecha: local?.fechaGasto || fecha,
+        fecha,
         codigo: `MNT-${String(idInterv).padStart(4, '0')}`,
         descripcion: tarea?.titulo || 'Mantenimiento preventivo',
         subtitulo: interv.accionesRealizadas || interv.observaciones || 'Intervención preventiva ejecutada',
-        responsable: local?.responsable || responsableBackend,
+        responsable: responsableBackend,
         costo: costoFinal,
         comprobante: local?.comprobante ?? null,
         nota: local?.nota ?? null,
@@ -192,28 +187,28 @@ export class CostosMantenimientoService {
       if (codigoEstado !== 'EJECUTADA') continue;
 
       const activoId = tarea.activo?.id;
-      if (!activoId) continue;
+      if (!activoId || !mapaActivos.has(activoId)) throw new Error('No se pudo asociar una tarea con su activo.');
 
-      const fecha = this.extraerFechaIso(tarea.fechaFin || tarea.fechaInicio || tarea.programadaPara);
+      const fecha = this.extraerFechaIso(tarea.fechaFin);
       if (!this.estaEnRango(fecha, rango)) continue;
 
       const clave = `TAREA-${tarea.id}`;
       const local = mapaLocal[clave];
       const responsableBackend = tarea.responsable
         ? `${tarea.responsable.nombres} ${tarea.responsable.apellidos}`.trim()
-        : 'Equipo de Mantenimiento';
+        : 'Sin responsable informado';
 
       const item: IntervencionCostoItem = {
         clave,
         origen: 'PREVENTIVO',
         origenId: tarea.id,
         activoId,
-        fecha: local?.fechaGasto || fecha,
+        fecha,
         codigo: `MNT-${String(tarea.id).padStart(4, '0')}`,
         descripcion: tarea.titulo || 'Mantenimiento preventivo',
         subtitulo: tarea.descripcion || 'Tarea preventiva ejecutada',
-        responsable: local?.responsable || responsableBackend,
-        costo: local ? local.monto : null,
+        responsable: responsableBackend,
+        costo: null,
         comprobante: local?.comprobante ?? null,
         nota: local?.nota ?? null,
         registradoLocal: Boolean(local),
@@ -231,15 +226,15 @@ export class CostosMantenimientoService {
       };
       const activoId = incExt.activo?.id;
       if (!activoId) continue;
+      if (!mapaActivos.has(activoId)) throw new Error('No se pudo asociar una incidencia con su activo.');
+      if (!inc.fechaSolucion) continue;
 
-      const fecha = this.extraerFechaIso(inc.fechaReporte);
+      const fecha = this.extraerFechaIso(inc.fechaSolucion);
       if (!this.estaEnRango(fecha, rango)) continue;
 
       const clave = `INC-${inc.id}`;
       const local = mapaLocal[clave];
-      const costoCrudo = incExt.costo;
-      const costoBackend = typeof costoCrudo === 'number' && costoCrudo > 0 ? costoCrudo : null;
-      const costoFinal = local ? local.monto : costoBackend;
+      const costoFinal = costoConfirmado(incExt.costo);
 
       const responsableBackend = inc.responsableActual
         ? `${inc.responsableActual.nombres} ${inc.responsableActual.apellidos}`.trim()
@@ -250,11 +245,11 @@ export class CostosMantenimientoService {
         origen: 'CORRECTIVO',
         origenId: inc.id,
         activoId,
-        fecha: local?.fechaGasto || fecha,
+        fecha,
         codigo: inc.codigo || `INC-${String(inc.id).padStart(4, '0')}`,
         descripcion: inc.categoria?.nombre || 'Incidencia reportada',
         subtitulo: inc.descripcion || inc.ubicacion || 'Atención correctiva',
-        responsable: local?.responsable || responsableBackend,
+        responsable: responsableBackend,
         costo: costoFinal,
         comprobante: local?.comprobante ?? null,
         nota: local?.nota ?? null,
@@ -270,8 +265,10 @@ export class CostosMantenimientoService {
     for (const activo of this.cacheActivos) {
       if (activo.id === undefined) continue;
       const items = (agrupado.get(activo.id) ?? []).sort((a, b) => b.fecha.localeCompare(a.fecha));
-      const conCosto = items.filter((item) => item.costo !== null && item.costo > 0);
-      const totalCosto = conCosto.reduce((acc, item) => acc + (item.costo ?? 0), 0);
+      const conCosto = items.filter((item) => item.costo !== null);
+      const centimos = conCosto.reduce((acc, item) => acc + Math.round(item.costo! * 100), 0);
+      if (!Number.isSafeInteger(centimos)) throw new Error('El total de costos excede el rango verificable.');
+      const totalCosto = centimos / 100;
 
       resumenes.push({
         activoId: activo.id,
@@ -305,6 +302,10 @@ export class CostosMantenimientoService {
   }
 
   registrarCostoIntervencion(payload: RegistroCostoPayload): void {
+    if (!/^(?:PREV|INC|TAREA)-[1-9]\d*$/.test(payload.clave) || !esFechaCivil(payload.fechaGasto) ||
+        costoConfirmado(payload.monto) === null || payload.monto <= 0) {
+      throw new Error('Revisa la intervención, el monto y la fecha del borrador.');
+    }
     const actual = this.leerCostosLocales();
     actual[payload.clave] = {
       monto: payload.monto,
@@ -323,14 +324,16 @@ export class CostosMantenimientoService {
     monto: number,
     fechaGasto: string,
     responsable = 'Equipo de Mantenimiento'
-  ): void {
+  ): boolean {
     const prefijo = origen === 'PREVENTIVO' ? 'PREV' : 'INC';
-    this.registrarCostoIntervencion({
-      clave: `${prefijo}-${origenId}`,
-      monto,
-      fechaGasto: this.extraerFechaIso(fechaGasto),
-      responsable,
-    });
+    try {
+      this.registrarCostoIntervencion({
+        clave: `${prefijo}-${origenId}`, monto,
+        fechaGasto: /Z$/.test(fechaGasto) ? fechaHoyCostosLima(new Date(fechaGasto)) : this.extraerFechaIso(fechaGasto),
+        responsable,
+      });
+      return true;
+    } catch { return false; }
   }
 
   private leerCostosLocales(): Record<string, CostoLocalGuardado> {
@@ -348,17 +351,12 @@ export class CostosMantenimientoService {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
-      return;
+      throw new Error('No se pudo guardar el borrador en este navegador.');
     }
   }
 
   private extraerFechaIso(valor?: string | null): string {
-    if (!valor) return this.formatearFechaIso(new Date());
-    const match = /^(\d{4}-\d{2}-\d{2})/.exec(valor.trim());
-    if (match) return match[1];
-    const parsed = new Date(valor);
-    if (Number.isNaN(parsed.getTime())) return this.formatearFechaIso(new Date());
-    return this.formatearFechaIso(parsed);
+    return fechaCivilCosto(valor);
   }
 
   private estaEnRango(fecha: string, rango: RangoPeriodo): boolean {

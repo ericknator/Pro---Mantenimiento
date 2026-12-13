@@ -81,7 +81,9 @@
         </div>
       }
 
-      @if (cargando()) {
+      @if (periodoEditado()) {
+        <p class="footer-note" role="status">Aplica un periodo válido para consultar sus costos.</p>
+      } @else if (cargando()) {
         <div class="estado-carga">Consultando costos por activo...</div>
       } @else if (error()) {
         <div class="estado-error">
@@ -93,10 +95,10 @@
           <article class="kpi-card">
             <span class="kpi-label">TOTAL DEL PERIODO</span>
             <strong class="kpi-value">
-              {{ cantidadConCostoTotal() > 0 ? 'S/ ' + formatearMoneda(totalPeriodo()) : 'Sin datos' }}
+              {{ informacionIncompleta() ? 'Información incompleta' : cantidadConCostoTotal() > 0 ? 'S/ ' + formatearMoneda(totalPeriodo()) : 'Sin datos' }}
             </strong>
             <span class="kpi-sub">
-              {{ cantidadConCostoTotal() > 0 ? 'Suma de costos autorizados' : 'No hay costos en el período' }}
+              {{ informacionIncompleta() ? 'Hay intervenciones sin costo; no se confirma un total acumulado' : cantidadConCostoTotal() > 0 ? 'Suma de costos registrados en el servidor' : 'No hay costos en el período' }}
             </span>
           </article>
 
@@ -161,15 +163,17 @@
                           <div
                             class="progress-fill"
                             [class.top-fill]="idx === 0 && item.totalCosto > 0"
-                            [style.width.%]="item.porcentajeParticipacion"
+                            [style.width.%]="informacionIncompleta() ? 0 : item.porcentajeParticipacion"
                           ></div>
                         </div>
-                        <span class="pct-text">{{ item.porcentajeParticipacion }}%</span>
+                        <span class="pct-text">{{ informacionIncompleta() ? '—' : item.porcentajeParticipacion + '%' }}</span>
                       </div>
                     </td>
                     <td class="col-right">
                       <div class="costo-accion">
-                        @if (item.cantidadConCosto > 0) {
+                        @if (item.cantidadSinCosto > 0) {
+                          <span class="sin-costo-pill">INFORMACIÓN INCOMPLETA</span>
+                        } @else if (item.cantidadConCosto > 0) {
                           <strong class="monto-strong">S/ {{ formatearMoneda(item.totalCosto) }}</strong>
                         } @else {
                           <span class="sin-costo-pill">SIN COSTO</span>
@@ -189,7 +193,7 @@
             </table>
           </div>
           <p class="footer-note">
-            Solo se suman costos autorizados registrados en las intervenciones. Ordenado de mayor a menor gasto.
+            Se consultan los costos registrados en el servidor. Los borradores de este navegador no se suman al total.
           </p>
         }
       }
@@ -219,7 +223,7 @@
           </div>
           @if (activoDetalle()) {
             <button type="button" class="btn-registrar-header" (click)="abrirModalCosto()">
-              + REGISTRAR COSTO
+              + PREPARAR BORRADOR DE COSTO
             </button>
           }
         </div>
@@ -293,7 +297,9 @@
         </div>
       }
 
-      @if (cargando()) {
+      @if (periodoEditado()) {
+        <p class="footer-note" role="status">Aplica un periodo válido para consultar sus costos.</p>
+      } @else if (cargando()) {
         <div class="estado-carga">Consultando detalle de costos...</div>
       } @else if (error()) {
         <div class="estado-error">
@@ -315,9 +321,9 @@
             </span>
             <strong class="kpi-value">
               {{
-                activoDetalle()!.cantidadConCosto > 0
+                activoDetalle()!.cantidadConCosto > 0 && activoDetalle()!.cantidadSinCosto === 0
                   ? 'S/ ' + formatearMoneda(activoDetalle()!.totalCosto)
-                  : 'Sin datos'
+                  : activoDetalle()!.cantidadSinCosto > 0 ? 'Información incompleta' : 'Sin datos'
               }}
             </strong>
             <span class="kpi-sub">
@@ -360,9 +366,9 @@
             <span class="kpi-label">COSTO PROMEDIO</span>
             <strong class="kpi-value">
               {{
-                activoDetalle()!.cantidadConCosto > 0
+                activoDetalle()!.cantidadConCosto > 0 && activoDetalle()!.cantidadSinCosto === 0
                   ? 'S/ ' + formatearMoneda(promedioDetalle())
-                  : 'Sin datos'
+                  : activoDetalle()!.cantidadSinCosto > 0 ? 'Información incompleta' : 'Sin datos'
               }}
             </strong>
             <span class="kpi-sub">
@@ -377,8 +383,8 @@
 
         @if (confirmacionRegistro()) {
           <div class="banner-exito">
-            ✓ Costo de S/ {{ confirmacionRegistro()!.monto }} registrado en {{ confirmacionRegistro()!.codigo }} ·
-            {{ confirmacionRegistro()!.descripcion }}. El total del activo se actualizó.
+            Borrador de S/ {{ confirmacionRegistro()!.monto }} para {{ confirmacionRegistro()!.codigo }} ·
+            {{ confirmacionRegistro()!.descripcion }} guardado en este navegador. Pendiente de confirmación en el servidor; no modifica el total.
           </div>
         }
 
@@ -386,7 +392,7 @@
           <div class="banner-alerta">
             ▲ Información incompleta: {{ activoDetalle()!.cantidadSinCosto }}
             {{ activoDetalle()!.cantidadSinCosto === 1 ? 'intervención del período no tiene' : 'intervenciones del período no tienen' }}
-            costo registrado. No se incluye en el total ni se estima un valor. Usa REGISTRAR para completarlo.
+            costo registrado. No se confirma un total acumulado mientras la información esté incompleta.
           </div>
         }
 
@@ -439,16 +445,17 @@
                     </td>
                     <td class="td-muted">{{ interv.responsable }}</td>
                     <td class="col-right">
-                      @if (interv.costo !== null && interv.costo > 0) {
+                      @if (interv.costo !== null) {
                         <strong class="monto-strong">S/ {{ formatearMoneda(interv.costo) }}</strong>
                       } @else {
                         <div class="sin-costo-actions">
                           <span class="sin-costo-pill">SIN COSTO</span>
                           <button type="button" class="btn-registrar-inline" (click)="abrirModalCosto(interv.clave)">
-                            REGISTRAR
+                            PREPARAR BORRADOR
                           </button>
                         </div>
                       }
+                      @if (interv.registradoLocal) { <p class="activo-meta">Tiene un borrador en este navegador; no está incluido en el total.</p> }
                     </td>
                   </tr>
                 }
@@ -462,9 +469,9 @@
               </span>
               <strong>
                 {{
-                  activoDetalle()!.cantidadConCosto > 0
+                  activoDetalle()!.cantidadConCosto > 0 && activoDetalle()!.cantidadSinCosto === 0
                     ? 'S/ ' + formatearMoneda(activoDetalle()!.totalCosto)
-                    : 'Sin datos'
+                    : activoDetalle()!.cantidadSinCosto > 0 ? 'Información incompleta' : 'Sin datos'
                 }}
               </strong>
             </div>
@@ -472,9 +479,9 @@
 
           <p class="footer-note">
             @if (confirmacionRegistro()?.comprobante) {
-              Costo registrado con comprobante {{ confirmacionRegistro()!.comprobante }}.
+              Borrador con referencia de comprobante {{ confirmacionRegistro()!.comprobante }}; pendiente de registro en el servidor.
             } @else if (activoDetalle()!.cantidadSinCosto > 0) {
-              Las intervenciones sin costo se muestran para trazabilidad, pero no se suman. Regístralas en la intervención para completar el total.
+              Las intervenciones sin costo se muestran para trazabilidad. Completa sus costos en el servidor para confirmar el total.
             } @else {
               El total suma solo los costos autorizados de las intervenciones dentro del período seleccionado.
             }
@@ -489,7 +496,7 @@
       <div class="modal-card" (click)="$event.stopPropagation()">
         <div class="modal-head">
           <div>
-            <h2 class="modal-title">REGISTRAR COSTO DE INTERVENCIÓN</h2>
+            <h2 class="modal-title">BORRADOR DE COSTO DE INTERVENCIÓN</h2>
             <p class="modal-sub">{{ activoDetalle()?.nombre }} · {{ activoDetalle()?.codigo }}</p>
           </div>
           <button type="button" class="modal-close" (click)="cerrarModalCosto()">×</button>
@@ -577,7 +584,7 @@
           </div>
 
           <div class="modal-info-box">
-            ℹ El costo queda vinculado a la intervención y se suma al total del activo en su período.
+            Este borrador se guarda solo en este navegador. No confirma un registro en el servidor ni modifica el total del activo.
           </div>
         </div>
 
@@ -589,7 +596,7 @@
             [disabled]="!modalValido()"
             (click)="guardarCostoModal()"
           >
-            GUARDAR COSTO
+            GUARDAR BORRADOR
           </button>
         </div>
       </div>

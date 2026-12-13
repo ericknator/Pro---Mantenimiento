@@ -317,7 +317,7 @@
 
           <div class="resumen-row">
             <span class="resumen-lbl">Emitida por</span>
-            <span class="resumen-val">Residente Prueba · Dpto. 302</span>
+            <span class="resumen-val">{{ alertaSeleccionada()!.residente?.nombres || 'Emisor no informado' }} {{ alertaSeleccionada()!.residente?.apellidos || '' }}</span>
           </div>
 
           <div class="resumen-row">
@@ -361,21 +361,8 @@
           </div>
         </div>
 
-        <div class="historial-box">
-          <span class="card-eyebrow">HISTORIAL DE LA ALERTA</span>
-          <div class="historial-items">
-            <p>{{ alertaSeleccionada()!.fechaEmision | date:'dd MMM yyyy, HH:mm' }} · Emitida por Residente Prueba</p>
-            @if (esPasoCompletado(alertaSeleccionada()!, 2)) {
-              <p>{{ (alertaSeleccionada()!.fechaRecepcion || alertaSeleccionada()!.actualizadoEn) | date:'dd MMM yyyy, HH:mm' }} · Recibida por Portería Seguridad</p>
-            }
-            @if (esPasoCompletado(alertaSeleccionada()!, 3)) {
-              <p>{{ alertaSeleccionada()!.actualizadoEn | date:'dd MMM yyyy, HH:mm' }} · En atención por Portería Seguridad</p>
-            }
-            @if (esPasoCompletado(alertaSeleccionada()!, 4)) {
-              <p>{{ alertaSeleccionada()!.actualizadoEn | date:'dd MMM yyyy, HH:mm' }} · Atendida por Portería Seguridad</p>
-            }
-          </div>
-        </div>
+        <app-historial-actuaciones [alertaId]="alertaSeleccionada()!.id" [cargar]="consultaHistorial" />
+
       </section>
 
     </div>
@@ -403,7 +390,7 @@
 
       <section class="card-box card-box--form">
         <span class="card-eyebrow">REGISTRAR ACCIÓN REALIZADA</span>
-        <p class="accion-sub">Describe lo que hiciste durante la atención. Quedará en el historial de la alerta.</p>
+        <p class="accion-sub">Describe lo que hiciste durante la atención. El registro aún no está habilitado; los datos de este formulario no se guardan.</p>
 
         <form (ngSubmit)="guardarAccion()" novalidate>
           <div class="accion-field">
@@ -478,9 +465,9 @@
           <button
             type="submit"
             class="btn-emitir"
-            [disabled]="!formularioAccionValido()"
+            [disabled]="!formularioAccionValido() || !registroAccionesDisponible"
           >
-            <span>GUARDAR ACCIÓN</span>
+            <span>REGISTRO PENDIENTE DE HABILITAR</span>
           </button>
 
           <button type="button" class="btn-cancelar" (click)="cerrarRegistroAccion()">
@@ -503,27 +490,8 @@
           </span>
         </div>
 
-        <div class="timeline-list">
-          @for (item of timelineAlerta(alertaSeleccionada()!); track item.id) {
-            <article class="timeline-item" [class.timeline-item--resaltado]="item.resaltado">
-              <span
-                class="timeline-dot"
-                [class.timeline-dot--verde]="item.color === 'verde'"
-                [class.timeline-dot--ambar]="item.color === 'ambar'"
-                [class.timeline-dot--azul]="item.color === 'azul'"
-                [class.timeline-dot--rojo]="item.color === 'rojo'"
-              ></span>
-              <div class="timeline-card">
-                <span class="timeline-fecha">{{ item.fechaTexto }}</span>
-                <h4>{{ item.titulo }}</h4>
-                @if (item.detalle) {
-                  <p class="timeline-desc">{{ item.detalle }}</p>
-                }
-                <span class="timeline-pie">{{ item.pie }}</span>
-              </div>
-            </article>
-          }
-        </div>
+        <app-historial-actuaciones [alertaId]="alertaSeleccionada()!.id" [cargar]="consultaHistorial" />
+
       </section>
 
     </div>

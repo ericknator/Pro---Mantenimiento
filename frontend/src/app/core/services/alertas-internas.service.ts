@@ -27,6 +27,7 @@ export interface ActualizarEstadoAlerta {
 
 export interface AlertaInterna {
     id: number;
+    residente?: { id: number; nombres?: string; apellidos?: string } | null;
     ubicacion: string;
     descripcion: string | null;
     fechaEmision: string;
