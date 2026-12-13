@@ -7,12 +7,14 @@ qa('@angular/compiler');
 const { createEnvironmentInjector, runInInjectionContext } = qa('@angular/core');
 const { HttpClient, HttpErrorResponse } = qa('@angular/common/http');
 const { ActivatedRoute, Router } = qa('@angular/router');
+const { FormBuilder } = qa('@angular/forms');
 const { of, throwError, Subject } = qa('rxjs');
 const load = p => qa('./compiled/app/' + p + '.js');
 const auth = { currentUser: { getIdToken: async () => 'token-controlado' } };
 const Module = require('node:module');
 const original = Module._load;
 let CostosMantenimientoService, CostosMantenimientoComponent, BandejaAlertasComponent, AlertasInternasService, AuthService;
+let ReportarComponent, IncidenciasService, CategoriaIncidenciaService;
 try {
   Module._load = function (name, ...args) { return name === './firebase.config' ? { auth } : original.call(this, name, ...args); };
   ({ CostosMantenimientoService } = load('core/services/costos-mantenimiento.service'));
@@ -20,6 +22,9 @@ try {
   ({ BandejaAlertasComponent } = load('features/alertas-internas/bandeja-alertas.component'));
   ({ AlertasInternasService } = load('core/services/alertas-internas.service'));
   ({ AuthService } = load('core/services/auth.service'));
+  ({ ReportarComponent } = load('features/incidencias/reportar/reportar.component'));
+  ({ IncidenciasService } = load('core/services/incidencias.service'));
+  ({ CategoriaIncidenciaService } = load('core/services/categoria-incidencia.service'));
 } finally { Module._load = original; }
 const { rangoCostos, fechaHoyCostosLima, fechaCivilCosto, costoConfirmado } = load('shared/costos/periodos-costos');
 const { API_BASE_URL } = load('core/config/api.config');
@@ -189,4 +194,43 @@ test('PMS-317: no anuncia persistencia ni crea una actuación mientras falta el 
   c.descripcionAccion.set('Se realizó inspección'); c.fechaHoraAccion.set('2026-12-13T10:00');
   assert.equal(c.registroAccionesDisponible, false); c.guardarAccion();
   assert.equal(c.bannerAccionExito(), null); assert.equal(c.consultaHistorial, null); assert.ok(c.errorAccion()); assert.equal(peticiones, 0);
+});
+
+function reporte(opciones = {}) {
+  const llamadas = [];
+  const s = { cargando: () => false, error: () => null, propias: () => [], cargar: async () => {},
+    crearConEvidencias: async (...args) => { llamadas.push(args); if (opciones.error) throw opciones.error; } };
+  const injector = createEnvironmentInjector([
+    { provide: FormBuilder, useValue: new FormBuilder() }, { provide: IncidenciasService, useValue: s },
+    { provide: CategoriaIncidenciaService, useValue: { cargar: async () => {} } },
+  ]);
+  Object.defineProperty(globalThis, 'alert', { configurable: true, value: () => {} });
+  disposables.push(() => { injector.destroy(); delete globalThis.alert; });
+  const c = runInInjectionContext(injector, () => new ReportarComponent());
+  return { c, llamadas };
+}
+test('Incidencias: texto vacío o menor de diez caracteres tras recortar no envía un reporte', async () => {
+  for (const valores of [
+    { ubicacion: 'Torre 1', descripcion: '          ' },
+    { ubicacion: 'Torre 1', descripcion: '123456789      ' },
+    { ubicacion: '   \t  ', descripcion: 'Fuga en tubería principal.' },
+  ]) {
+    const { c, llamadas } = reporte(); c.form.setValue({ categoria: '1', ...valores }); await c.enviar();
+    assert.equal(llamadas.length, 0); assert.equal(c.form.invalid, true); assert.equal(c.enviando(), false);
+  }
+});
+test('Incidencias: texto válido se envía recortado con las evidencias seleccionadas', async () => {
+  const { c, llamadas } = reporte(); const archivo = { name: 'prueba.png', type: 'image/png', size: 10 };
+  c.archivos.set([archivo]); c.form.setValue({ categoria: '1', ubicacion: '  Torre 1  ', descripcion: '  Fuga en tubería principal.  ' });
+  await c.enviar(); assert.equal(llamadas.length, 1);
+  assert.deepEqual(llamadas[0], [{ categoria: { id: 1 }, ubicacion: 'Torre 1', descripcion: 'Fuga en tubería principal.' }, [archivo]]);
+  assert.deepEqual(c.archivos(), []);
+});
+test('Incidencias: un fallo conserva el texto validado y las evidencias para corregir o reintentar', async () => {
+  const { c, llamadas } = reporte({ error: new HttpErrorResponse({ status: 500 }) });
+  const archivo = { name: 'prueba.png' }; c.archivos.set([archivo]);
+  c.form.setValue({ categoria: '1', ubicacion: '  Torre 1  ', descripcion: '  Fuga en tubería principal.  ' });
+  await c.enviar(); assert.equal(llamadas.length, 1); assert.equal(c.form.controls.ubicacion.value, 'Torre 1');
+  assert.equal(c.form.controls.descripcion.value, 'Fuga en tubería principal.');
+  assert.deepEqual(c.archivos(), [archivo]); assert.ok(c.mensajeError()); assert.equal(c.enviando(), false);
 });
