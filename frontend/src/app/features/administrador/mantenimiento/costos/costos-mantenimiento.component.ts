@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -9,6 +10,7 @@ import {
   RangoPeriodo,
   ResumenActivoCosto,
 } from '../../../../core/services/costos-mantenimiento.service';
+import { errorPeriodo } from '../../../../shared/filtro-periodo/periodo-consulta';
 
 interface ConfirmacionRegistro {
   monto: string;
@@ -24,10 +26,14 @@ interface ConfirmacionRegistro {
   templateUrl: './costos-mantenimiento.component.html',
   styleUrl: './costos-mantenimiento.component.scss',
 })
-export class CostosMantenimientoComponent implements OnInit {
+export class CostosMantenimientoComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly costosService = inject(CostosMantenimientoService);
+  private version = 0;
+  private destruido = false;
+  private ruta?: Subscription;
+  readonly periodoEditado = signal(false);
 
   readonly cargando = signal(true);
   readonly error = signal<string | null>(null);
@@ -67,8 +73,10 @@ export class CostosMantenimientoComponent implements OnInit {
   readonly activosConCostoCount = computed(() =>
     this.ranking().filter((a) => a.cantidadConCosto > 0).length
   );
+  readonly informacionIncompleta = computed(() => this.ranking().some(a => a.cantidadSinCosto > 0));
 
   readonly mayorGasto = computed<ResumenActivoCosto | null>(() => {
+    if (this.informacionIncompleta()) return null;
     const conGasto = this.ranking().filter((a) => a.totalCosto > 0);
     return conGasto.length > 0 ? conGasto[0] : null;
   });
@@ -82,7 +90,7 @@ export class CostosMantenimientoComponent implements OnInit {
   readonly intervencionesSinCosto = computed<IntervencionCostoItem[]>(() => {
     const det = this.activoDetalle();
     if (!det) return [];
-    return det.intervenciones.filter((i) => i.costo === null || i.costo <= 0);
+    return det.intervenciones.filter((i) => i.costo === null);
   });
 
   readonly modalMontoInvalido = computed(() => {
@@ -98,64 +106,95 @@ export class CostosMantenimientoComponent implements OnInit {
     return (
       Boolean(this.modalClaveIntervencion()) &&
       Boolean(raw) &&
-      !Number.isNaN(val) &&
+      Number.isFinite(val) &&
       val > 0 &&
+      /^\d+(?:\.\d{1,2})?$/.test(raw) &&
       Boolean(this.modalFechaGasto())
     );
   });
 
   ngOnInit(): void {
-    this.route.paramMap.subscribe((params) => {
+    this.ruta = this.route.paramMap.subscribe((params) => {
       const idParam = params.get('id');
-      this.activoId.set(idParam ? Number(idParam) : null);
+      const id = idParam === null ? null : Number(idParam);
+      this.activoId.set(id);
       this.confirmacionRegistro.set(null);
+      this.modalAbierto.set(false);
+      if (id !== null && (!/^[1-9]\d*$/.test(idParam!) || !Number.isSafeInteger(id))) {
+        this.invalidarVista(); this.error.set('El identificador del activo no es válido.'); return;
+      }
+      void this.cargarDatos(false);
     });
-    void this.cargarDatos(false);
+  }
+
+  ngOnDestroy(): void { this.destruido = true; this.version++; this.ruta?.unsubscribe(); }
+
+  private invalidarVista(): void {
+    this.version++;
+    this.cargando.set(false);
+    this.ranking.set([]);
+    this.error.set(null);
+    this.confirmacionRegistro.set(null);
+    this.modalAbierto.set(false);
   }
 
   async cargarDatos(forzar = false): Promise<void> {
+    if (this.destruido || this.periodoEditado() || errorPeriodo(this.rangoActivo())) return;
+    this.invalidarVista();
+    const version = this.version;
+    const id = this.activoId();
+    const rango = { ...this.rangoActivo() };
     this.cargando.set(true);
     this.error.set(null);
     try {
       await this.costosService.cargarDatosBase(forzar);
+      if (this.destruido || version !== this.version || id !== this.activoId() ||
+          rango.desde !== this.rangoActivo().desde || rango.hasta !== this.rangoActivo().hasta) return;
       this.recalcularVista();
     } catch (err) {
+      if (this.destruido || version !== this.version) return;
       const mensaje = err instanceof Error ? err.message : 'No se pudieron cargar los costos de mantenimiento.';
       this.error.set(mensaje);
     } finally {
-      this.cargando.set(false);
+      if (!this.destruido && version === this.version) this.cargando.set(false);
     }
   }
 
   seleccionarPeriodo(tipo: PeriodoCostoKey): void {
+    if (this.destruido || !['3m', '6m', 'anio', 'personalizado'].includes(tipo)) return;
     this.periodoSeleccionado.set(tipo);
     this.errorRango.set(null);
     if (tipo !== 'personalizado') {
       const rango = this.costosService.calcularRango(tipo);
       this.rangoActivo.set(rango);
       this.rangoPersonalizado.set({ ...rango });
-      this.recalcularVista();
+      this.periodoEditado.set(false);
+      void this.cargarDatos(false);
+    } else {
+      this.invalidarVista();
+      this.rangoPersonalizado.set({ ...this.rangoActivo() });
+      this.periodoEditado.set(true);
     }
   }
 
   actualizarCampoPersonalizado(campo: keyof RangoPeriodo, valor: string): void {
+    this.invalidarVista();
+    this.periodoEditado.set(true);
     this.rangoPersonalizado.update((actual) => ({ ...actual, [campo]: valor }));
     this.errorRango.set(null);
   }
 
   aplicarRangoPersonalizado(): void {
     const rango = this.rangoPersonalizado();
-    if (!rango.desde || !rango.hasta) {
-      this.errorRango.set('Selecciona la fecha inicial y final.');
-      return;
-    }
-    if (rango.hasta < rango.desde) {
-      this.errorRango.set('La fecha final debe ser igual o posterior a la inicial.');
+    const error = errorPeriodo(rango);
+    if (error) {
+      this.invalidarVista(); this.periodoEditado.set(true); this.errorRango.set(error);
       return;
     }
     this.errorRango.set(null);
     this.rangoActivo.set({ ...rango });
-    this.recalcularVista();
+    this.periodoEditado.set(false);
+    void this.cargarDatos(false);
   }
 
   verDetalle(activoId: number): void {
@@ -201,14 +240,17 @@ export class CostosMantenimientoComponent implements OnInit {
     const clave = this.modalClaveIntervencion();
     const item = this.intervencionesSinCosto().find((i) => i.clave === clave);
 
-    this.costosService.registrarCostoIntervencion({
+    if (!item) return;
+    try { this.costosService.registrarCostoIntervencion({
       clave,
       monto,
       fechaGasto: this.modalFechaGasto(),
       responsable: this.modalResponsable(),
       comprobante: this.modalComprobante(),
       nota: this.modalNota(),
-    });
+    }); } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'No se pudo guardar el borrador.'); return;
+    }
 
     this.modalAbierto.set(false);
     this.recalcularVista();

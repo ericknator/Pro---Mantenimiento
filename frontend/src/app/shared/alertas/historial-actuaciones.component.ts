@@ -11,7 +11,9 @@ import {
       [disabled]="estado() === 'cargando' || !puedeConsultar">Actualizar historial</button>
     <div role="status" aria-live="polite">
       @switch (estado()) {
-        @case ('sin-consulta') { <p>Consulta la alerta para ver su historial.</p> }
+        @case ('sin-consulta') {
+          <p>{{ alertaId && !cargar ? 'No se puede consultar el historial de esta alerta por el momento.' : 'Consulta la alerta para ver su historial.' }}</p>
+        }
         @case ('cargando') { <p>Consultando actuaciones…</p> }
         @case ('error') { <p>{{ error() }}</p> }
         @case ('sin-datos') { <p>No hay actuaciones registradas para esta alerta.</p> }

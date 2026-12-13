@@ -8,32 +8,11 @@ import {
   AlertasInternasService,
 } from '../../core/services/alertas-internas.service';
 import { AuthService } from '../../core/services/auth.service';
-
-export interface AccionRealizadaLocal {
-  id: number;
-  alertaId: number;
-  tipo: string;
-  descripcion: string;
-  fechaHora: string;
-  registradoPor: string;
-  registradaEn: string;
-  reciente?: boolean;
-}
-
-export interface EventoTimelineAlerta {
-  id: string;
-  color: 'verde' | 'ambar' | 'azul' | 'rojo';
-  fechaTexto: string;
-  titulo: string;
-  detalle?: string;
-  pie: string;
-  resaltado?: boolean;
-  orden: string;
-}
+import { HistorialActuacionesComponent } from '../../shared/alertas/historial-actuaciones.component';
 
 @Component({
   selector: 'app-bandeja-alertas',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, HistorialActuacionesComponent],
   templateUrl: './bandeja-alertas.component.html',
   styleUrl: './bandeja-alertas.component.scss',
 })
@@ -66,11 +45,12 @@ export class BandejaAlertasComponent implements OnInit {
   readonly descripcionAccion = signal('');
   readonly descripcionTocada = signal(false);
   readonly fechaHoraAccion = signal('');
-  readonly accionesRegistradas = signal<AccionRealizadaLocal[]>([]);
+  readonly registroAccionesDisponible = false;
+  readonly consultaHistorial: ((alertaId: number) => Promise<unknown>) | null = null;
   readonly bannerAccionExito = signal<string | null>(null);
 
   readonly actorNombre = computed(
-    () => this.authService.usuario()?.nombre ?? 'Portería Seguridad'
+    () => this.authService.usuario()?.nombre ?? 'Identidad no disponible'
   );
 
   readonly descripcionInvalida = computed(
@@ -169,108 +149,12 @@ export class BandejaAlertasComponent implements OnInit {
   }
 
   guardarAccion(): void {
-    const alerta = this.alertaSeleccionada();
     this.descripcionTocada.set(true);
-
-    if (!alerta || !this.formularioAccionValido()) {
-      return;
-    }
-
-    const ahoraInput = this.ahoraLimaInput();
-    const horaRegistro = ahoraInput.slice(11, 16);
-    const nueva: AccionRealizadaLocal = {
-      id: Date.now(),
-      alertaId: alerta.id,
-      tipo: this.tipoAccion().trim(),
-      descripcion: this.descripcionAccion().trim(),
-      fechaHora: this.fechaHoraAccion().trim(),
-      registradoPor: this.actorNombre(),
-      registradaEn: horaRegistro,
-      reciente: true,
-    };
-
-    this.accionesRegistradas.update((actuales) => [
-      nueva,
-      ...actuales.map((a) => ({ ...a, reciente: false })),
-    ]);
-
-    this.bannerAccionExito.set(
-      `Acción registrada y asociada al historial de la alerta ${this.codigoFormateado(alerta)} · ${horaRegistro}`
-    );
-    this.tipoAccion.set('');
-    this.descripcionAccion.set('');
-    this.descripcionTocada.set(false);
-    this.fechaHoraAccion.set(ahoraInput);
+    this.bannerAccionExito.set(null);
+    this.errorAccion.set('El registro de acciones todavía no está disponible. Los datos no se han guardado.');
   }
 
-  timelineAlerta(alerta: AlertaInterna): EventoTimelineAlerta[] {
-    const eventos: EventoTimelineAlerta[] = [];
-
-    eventos.push({
-      id: `emitida-${alerta.id}`,
-      color: 'rojo',
-      fechaTexto: this.formatearFechaHoraLinea(alerta.fechaEmision),
-      titulo: `Alerta emitida · ${alerta.tipoAlerta.nombre}`,
-      pie: 'Residente Prueba',
-      orden: alerta.fechaEmision || '',
-    });
-
-    if (this.esPasoCompletado(alerta, 2)) {
-      const fRec = alerta.fechaRecepcion || alerta.actualizadoEn;
-      eventos.push({
-        id: `recibida-${alerta.id}`,
-        color: 'azul',
-        fechaTexto: this.formatearFechaHoraLinea(fRec),
-        titulo: 'Recepción confirmada por portería',
-        pie: this.actorNombre(),
-        orden: fRec || '',
-      });
-    }
-
-    if (this.esPasoCompletado(alerta, 3)) {
-      eventos.push({
-        id: `atencion-${alerta.id}`,
-        color: 'ambar',
-        fechaTexto: this.formatearFechaHoraLinea(alerta.actualizadoEn),
-        titulo: 'Estado actualizado a EN ATENCIÓN',
-        pie: this.actorNombre(),
-        orden: alerta.actualizadoEn || '',
-      });
-    }
-
-    if (this.esPasoCompletado(alerta, 4)) {
-      eventos.push({
-        id: `atendida-${alerta.id}`,
-        color: 'verde',
-        fechaTexto: this.formatearFechaHoraLinea(alerta.actualizadoEn),
-        titulo: 'Estado actualizado a ATENDIDA',
-        pie: this.actorNombre(),
-        orden: alerta.actualizadoEn || '',
-      });
-    }
-
-    for (const acc of this.accionesRegistradas()) {
-      if (acc.alertaId !== alerta.id) {
-        continue;
-      }
-      eventos.push({
-        id: `accion-${acc.id}`,
-        color: 'verde',
-        fechaTexto: this.formatearFechaHoraLinea(acc.fechaHora),
-        titulo: `Acción: ${acc.tipo}`,
-        detalle: acc.descripcion,
-        pie: `${acc.registradoPor} · registrada ${acc.registradaEn}`,
-        resaltado: acc.reciente,
-        orden: `9999-${acc.id}`,
-      });
-    }
-
-    return eventos.sort((a, b) => b.orden.localeCompare(a.orden));
-  }
-
-  codigoFormateado(alerta: AlertaInterna): string {
-    return `ALT-2026-${String(alerta.id).padStart(4, '0')}`;
-  }
+  codigoFormateado(alerta: AlertaInterna): string { return `#${alerta.id}`; }
 
   async cargarBandeja(): Promise<void> {
     if (this.cargando()) {
@@ -391,14 +275,4 @@ export class BandejaAlertasComponent implements OnInit {
     return `${get('year')}-${get('month')}-${get('day')}T${hora}:${get('minute')}`;
   }
 
-  private formatearFechaHoraLinea(valor: string | null | undefined): string {
-    if (!valor) {
-      return '—';
-    }
-    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(valor.trim());
-    if (!match) {
-      return valor;
-    }
-    return `${match[4]}:${match[5]} · ${match[3]}/${match[2]}/${match[1]}`;
-  }
 }
