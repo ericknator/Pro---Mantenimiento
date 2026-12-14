@@ -2,6 +2,14 @@
 
 Este documento prepara una prueba y una demostración en vivo. Los pasos de producción de la tabla **no se han ejecutado como parte de esta revisión**; sus resultados deben completarse con la evidencia del equipo. No constituye un acta de Sprint Review ni aceptación del MVP.
 
+## Aclaración posterior — 14/12/2026
+
+Erick confirmó que el ciclo completo de incidencias ya había sido validado por el equipo. El informe Avance 04 conserva el caso **INC-2026-0015 hasta Cerrada**. La nota del 13/12 describe la revisión y las pruebas específicas de PR #77; no anula la validación anterior ni requiere repetir el ciclo completo para cerrar ese cambio.
+
+La nueva guía específica de Entregable 5 pide dos videos independientes: pitch de máximo 30 segundos y storytelling/demostración del producto desplegado de máximo 15 minutos, con participación operativa de todos. Grabar ese recorrido corresponde a preparar la entrega audiovisual; no equivale a declarar pendiente la validación funcional ya realizada. No se necesita crear otra cuenta residente si ya existen cuentas de demostración válidas.
+
+No se ejecutaron nuevas pruebas en esta actualización documental. Los resultados de 24 pruebas y compilación de abajo conservan su fecha y alcance originales.
+
 ## Revisión realizada
 
 Base: `5b70f0c`. Se comprobaron las rutas Angular, los servicios de incidencias, `IncidenciaRestController`, las transiciones de `IncidenciaServiceImpl` y la documentación previa de PMS-276. La copia estaba actualizada con main y no había PR abierto del nuevo dashboard al consultar GitHub.
@@ -44,8 +52,10 @@ Por paso conservar: rol utilizado, ID/código, estado observado, respuesta de la
 
 La reapertura es una alternativa del residente cuando el caso está **SOLUCIONADA**, antes de confirmarlo. El servicio revisado no admite reabrir una incidencia ya CERRADA. Si se ensaya esa rama, hacerlo como recorrido alternativo identificado, sin presentarlo como continuación posterior al cierre.
 
-Para la Sprint Review, la guía oficial exige demostración en vivo; este recorrido sirve para preparar el entorno y la narrativa. El diseño visual, el guion y las capturas de prueba no sustituyen la ejecución real.
+Para el Entregable 5 rige la nueva guía específica de exposición asíncrona. Este recorrido sirve para preparar la grabación sobre el MVP desplegado. La edición audiovisual está permitida; el guion y los recursos visuales no sustituyen el funcionamiento efectivo del producto.
 
 ## Registro para Anexo A
 
-Herramienta: ChatGPT/Codex. Fase: revisión e integración del Sprint 4. Actividad: lectura de rutas y contratos, identificación y corrección de la validación de texto, tres pruebas nuevas y preparación de este recorrido. Artefactos: `ReportarComponent`, ejecutor y pruebas de integración, este documento. Validación realizada: reproducción controlada del fallo, 24 pruebas aprobadas y compilación de producción. Ejecución del ciclo completo por el equipo: pendiente de registrar. No se generaron resultados de producción, ceremonias ni feedback ficticios.
+Herramienta: ChatGPT/Codex. Fase: revisión e integración del Sprint 4. Actividad: lectura de rutas y contratos, identificación y corrección de la validación de texto, tres pruebas nuevas y preparación de este recorrido. Artefactos: `ReportarComponent`, ejecutor y pruebas de integración, este documento. Validación realizada: reproducción controlada del fallo, 24 pruebas aprobadas y compilación de producción. La ejecución del ciclo completo no formó parte de esa intervención técnica; la aclaración del 14/12 conserva la validación previa del equipo. No se generaron resultados de producción, ceremonias ni feedback ficticios.
+
+Actualización documental del 14/12/2026 asistida por ChatGPT/Codex: conciliación del README y tres notas técnicas con la evidencia posterior aportada por Erick, los estados consultados de Jira y la nueva guía del Entregable 5. Verificación: diff limitado a cuatro archivos Markdown, enlaces relativos existentes, tablas consistentes y `git diff --check` sin errores. No se ejecutaron nuevas pruebas de software ni se modificaron sus resultados.

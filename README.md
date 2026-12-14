@@ -5,7 +5,7 @@
 **Proyecto Tecnológico · ISIL · 2026-II**  
 **Caso piloto:** Condominio Nuevo Alcázar — Rímac, Lima, Perú.
 
-> **Estado del proyecto:** en desarrollo (Sprint 3). Las funcionalidades integradas y las pruebas locales no equivalen al cierre de la Definition of Done ni a la validación final del MVP.
+> **Estado al 14/12/2026:** Sprint 4, integración y preparación de la entrega del MVP. Hay un entorno público desplegado y validaciones funcionales registradas. El cierre de cada historia y la aceptación final se contrastan con sus criterios y evidencias en Jira.
 
 ---
 
@@ -82,13 +82,31 @@ Están integrados el acuse de recepción, las transiciones de estado y el redise
 
 ### Gestión de residentes
 
-La ruta **/administrador/residentes** permite registrar propietarios e inquilinos y asociarlos a una unidad. La API está restringida al rol administrador. Sigue pendiente validar desde el navegador el inicio de sesión del residente recién creado y el reconocimiento de su unidad.
+La ruta **/administrador/residentes** permite registrar propietarios e inquilinos y asociarlos a una unidad. La API está restringida al rol administrador. El alta y el recorrido de una cuenta nueva cuentan con validación previa del Product Owner, recogida en el Avance 04. La verificación técnica y sus límites se conservan en [PMS-276](docs/qa/PMS-276-validacion-2026-11-24.md); no se atribuye una nueva ejecución a esta actualización documental.
 
 ### Historial de activos
 
 El historial utiliza relaciones explícitas y distingue errores de consulta de resultados vacíos. Administración puede guardar, cambiar o retirar el activo relacionado desde el detalle de la incidencia, con auditoría. La relación es opcional: una incidencia general puede permanecer sin activo. La validación en una copia de MySQL y sus límites se registran en `docs/PMS-272-vinculo-incidencia-activo.md`; el cierre de HU-MAN-06 se comprueba contra la DoD acordada.
 
 Integración y límites de las pruebas: `docs/revisiones/INTEGRACION-EQUIPO-2026-11-24.md`.
+
+### Visitas y portería
+
+| Actor | Funcionalidad | Ruta |
+| --- | --- | --- |
+| Residente | Consultar y autorizar visitas | `/modulo/visitas`, `/modulo/visitas/autorizar` |
+| Residente | Solicitar y visualizar el código QR | `/modulo/visitas/:id/qr` |
+| Portería / seguridad | Validar acceso y registrar ingreso/salida | `/seguridad/visitas` |
+
+Las capturas aportadas por Erick acreditan generación de QR, acceso permitido, rechazo de un código inválido y el ciclo de ingreso/salida de la visita 7 en el mismo evento. Validar acceso y registrar ingreso son operaciones distintas. [PMS-333](https://gean-team-isil.atlassian.net/browse/PMS-333) y [PMS-339](https://gean-team-isil.atlassian.net/browse/PMS-339) figuran Listo al 14/12/2026. El hallazgo de vigencia de la visita 8 conserva su seguimiento; el cambio de estado del QA no acredita por sí solo una corrección horaria.
+
+Contratos, pruebas controladas y evidencia posterior: [validación de portería](docs/sprint4/PMS-331-PMS-332-validacion-porteria.md) y [movimientos](docs/sprint4/PMS-337-PMS-338-movimientos-porteria.md).
+
+### Costos e historial de actuaciones
+
+La selección de periodo y los estados sin datos de costos tienen validación aportada por Erick, registrada en [PMS-312](https://gean-team-isil.atlassian.net/browse/PMS-312). Los importes conservados solo en el navegador se identifican como borradores y no completan totales del servidor. El guardado y la consulta de actuaciones independientes de alertas requieren el contrato de integración de PMS-317; el formulario no anuncia persistencia cuando no está habilitado.
+
+Alcance y verificaciones: [PMS-312 / PMS-317](docs/sprint4/PMS-312-PMS-317-integracion-2026-12-13.md).
 
 ### Roles contemplados
 
@@ -121,7 +139,7 @@ Pro---Mantenimiento/
 └── README.md
 ~~~
 
-La estructura representa los directorios existentes en el repositorio. **docs/** se conserva como espacio de documentación; no se atribuyen contenidos aún no publicados.
+La estructura representa los directorios existentes en el repositorio. **docs/** contiene documentación de integración, QA y contratos, conservando las fechas y el alcance de las comprobaciones.
 
 ## 7. Requisitos para desarrollo local
 
@@ -190,13 +208,24 @@ El proyecto se desarrolla mediante Sprints y se gestiona con:
 
 Una funcionalidad se considera terminada solo al comprobar sus criterios de aceptación y la **Definition of Done** correspondiente. Las actividades Scrum y sus métricas deben reflejar hechos reales, no registros reconstruidos para aparentar ejecución.
 
-## 10. Estado y alcance de las evidencias
+## 10. Despliegue y alcance de las evidencias
 
-**Estado documentado: Sprint 3 en desarrollo.**
+- **Aplicación:** https://adorable-eagerness-production-ce0a27b3.up.railway.app
+- **API base:** https://pro-mantenimiento-production.up.railway.app/promantenimiento/api
+- **Versión consultada:** [`9b795c4`](https://github.com/ericknator/Pro---Mantenimiento/commit/9b795c4254512cf064a1a929102ec412411ff717), merge de PR #77, 13/12/2026.
+- **Publicación:** los estados de Railway de frontend y backend para esa versión figuran `success`. El estado de despliegue no sustituye la aceptación funcional ni garantiza disponibilidad futura.
 
-Existen avances de frontend y backend integrados en **main**. Entre las comprobaciones locales documentadas figuran compilaciones Angular, consultas de alertas de residentes y restricciones de acceso según el rol.
+El ciclo de incidencias cuenta con validación previa del equipo: el informe del Avance 04 conserva el caso INC-2026-0015 hasta Cerrada. Se mantiene esa evidencia; el [recorrido técnico de incidencias](docs/qa/flujo-incidencias-2026-12-13.md) distingue la preparación y las pruebas específicas de PR #77 de la validación anterior.
 
-**Aún requieren confirmación para el cierre:** pruebas integrales del MVP, estado de despliegue verificable, funcionalidad real de acuse de alertas y cumplimiento final de las historias y de la Definition of Done. No se presenta el producto como desplegado en producción.
+Las evidencias de producción aportadas por el usuario, las pruebas automatizadas controladas y los estados de Jira se registran con su alcance. Para PR #76 se documentaron 138 pruebas controladas; para PR #77, 24 pruebas de integración y compilación de producción. Son cortes diferentes y no se suman como ejecuciones completas independientes.
+
+**Pendientes al corte:** publicación del dashboard general y popup coordinados con Hans —distintos de los indicadores de mantenimiento ya integrados—; integración del registro/historial de actuaciones; conciliación del alcance y persistencia de costos; respaldo de la corrección horaria de visitas; consolidación de aceptación, documentación operativa y cierre del Sprint. Esta actualización no cierra tareas ni modifica resultados anteriores.
+
+### Preparación del Entregable 5
+
+La guía específica **2026-2 PTEC Guía de Proyecto - Entregable 5.pdf** establece exposición asíncrona mediante **dos videos independientes**: elevator pitch de máximo 30 segundos y storytelling/demostración del MVP desplegado de máximo 15 minutos. Todos los integrantes deben identificarse y ejecutar acciones relevantes como actores del producto. La edición audiovisual puede ayudar a comprender el recorrido, pero no sustituir funcionalidades ni ocultar limitaciones.
+
+El informe final debe integrar la evolución del proyecto y su estado final, con pruebas de aceptación, soporte, recomendaciones, anexos y declaración de IA según la guía. Los guiones y los documentos de preparación no acreditan que los videos, la aceptación o las ceremonias ya se hayan realizado.
 
 ## 11. Contexto académico
 

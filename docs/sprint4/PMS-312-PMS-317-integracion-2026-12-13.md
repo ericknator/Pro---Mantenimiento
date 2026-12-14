@@ -2,6 +2,14 @@
 
 Revisión y verificación técnica: 13/12/2026, America/Lima.
 
+## Actualización posterior — 14/12/2026
+
+El texto técnico de abajo conserva su corte original, previo al registro de aceptación. Después, Erick compartió capturas de producción del 13/12: cuatro consultas HTTP 200, detalle del activo de prueba sin datos, preset de seis meses y periodo de un solo día `13/12/2026–13/12/2026`. La evidencia y su alcance se registraron en el comentario **10316** de [PMS-312](https://gean-team-isil.atlassian.net/browse/PMS-312), que pasó a **Listo**. Ese recorrido ya está validado y no se solicita repetirlo por esta actualización.
+
+El cierre corresponde a periodo y ausencia de datos del frontend; no acredita persistencia completa de costos ni endpoints dedicados. QA [PMS-313](https://gean-team-isil.atlassian.net/browse/PMS-313) y [PMS-318](https://gean-team-isil.atlassian.net/browse/PMS-318) figuran **En curso** al 14/12; **PMS-317 permanece En curso** por el contrato de registro/consulta.
+
+La guía específica recibida para Entregable 5 actualiza la exposición a dos videos asíncronos. La referencia a la página 10 de la guía general en la revisión original no describe el formato final vigente. No se ejecutaron pruebas nuevas ni se cambió el software en esta actualización documental.
+
 ## Base revisada
 
 Se actualizó la copia de trabajo mediante `git pull --no-rebase origin main`, desde `0eb4d3a` hasta `12dfe3a`. La actualización incorpora el formulario de acciones de PMS-316 (PR #74) y la vista de costos de PMS-311 (PR #75). El diff entre esas versiones no contiene cambios del backend.
@@ -46,11 +54,11 @@ Para terminar PMS-317 se necesita el contrato publicado de registro y consulta. 
 
 Total: **138 pruebas automatizadas aprobadas**, con servicios y datos controlados y compilación de plantillas estricta. No constituyen aceptación en producción ni una comprobación directa de la BD. La compilación mantiene advertencias de `TodasComponent`, presupuestos SCSS de costos/alertas/incidencias y CommonJS `qrcode`; no se alteraron los presupuestos ni la configuración de producción.
 
-## Recorrido de aceptación pendiente
+## Recorrido previsto en el corte técnico original
 
 Con una sesión de administrador, abrir `/administrador/mantenimiento/costos`, entrar al detalle de un activo y aplicar un periodo de un solo día. Comprobar el mensaje para datos ausentes o incompletos según la respuesta real. Editar las fechas para verificar que se retire el resultado anterior; aplicar un rango invertido y confirmar el mensaje de validación. Si falla una consulta, verificar el estado de error y el reintento. Comparar cualquier costo mostrado con las intervenciones recibidas; comprobar que un borrador no modifica el total.
 
-PMS-312 sigue En curso hasta registrar esa evidencia integrada en PMS-313. PMS-317 requiere además el contrato descrito y su QA en PMS-318. No se cambian responsables ni se cierra trabajo de otros integrantes.
+En ese corte técnico, PMS-312 seguía En curso hasta registrar la evidencia de aceptación. La actualización del 14/12 al inicio de este documento recoge su validación posterior y estado Listo. PMS-317 requiere además el contrato descrito y su QA en PMS-318. No se cambian responsables ni se cierra trabajo de otros integrantes.
 
 La validación horaria de visitas continúa pendiente: la revisión del código de esta base conserva `LocalDateTime.now()` sin zona explícita. Un ajuste de configuración en Railway puede existir fuera del repositorio y debe comprobarse con una visita nueva, vigente según Lima. Las pruebas anteriores de PMS-339 no se convierten en aprobadas por estas actualizaciones de frontend.
 
