@@ -2,6 +2,16 @@
 
 Fecha de verificación técnica: 11/12/2026, America/Lima.
 
+## Actualización posterior — 14/12/2026
+
+Erick aportó capturas de producción del 11/12 para **visita 7 / evento 1**: ingreso `22:11:16`, salida `22:13:00`, conservación del evento y del ingreso, estado Completado y retiro de la lista de ingresos activos. También se observó rechazo de la visita ya finalizada y, para visita 8, salida deshabilitada sin ingreso. Se conservan las marcas tal como se mostraron, sin atribuirles una conversión de zona no verificada.
+
+La evidencia se registró en [PMS-338](https://gean-team-isil.atlassian.net/browse/PMS-338), comentario **10320**, y [PMS-339](https://gean-team-isil.atlassian.net/browse/PMS-339), comentario **10362**. PMS-338 está **Listo** y PMS-339 pasó a **Listo** el 14/12. El recorrido funcional ya validado no vuelve a quedar pendiente por conservar la nota técnica original.
+
+El comentario 10362 mantiene un rechazo horario observado en visita 8, vigente según el periodo Lima de la captura. No se encontró un comentario nuevo que documente su corrección; el cambio de estado de QA no prueba ese ajuste. Las capturas de botones deshabilitados tampoco se presentan como pruebas de POST directos que omitan el frontend.
+
+Los apartados siguientes describen el contrato y la validación técnica del cambio original. No se ejecutaron nuevas pruebas ni se modificaron backend o BD durante esta actualización.
+
 ## Alcance y trazabilidad
 
 La pantalla existente `/seguridad/visitas` incorpora las acciones de ingreso y salida y el componente `EstadoEventoVisitaComponent`. Corresponde al flujo de HU-ACC-04 (PMS-32): registrar ambas marcas en el mismo evento y evitar una salida sin ingreso previo. La comprobación del permiso pertenece a HU-ACC-03; validar una autorización sigue siendo una operación distinta de registrar el ingreso.
@@ -52,7 +62,7 @@ Total: **117 pruebas automatizadas aprobadas**. Los ejecutores compilan con plan
 
 Los casos nuevos comprueban endpoints y Bearer; ausencia frente a error; ingreso con permiso de la misma visita; salida de ingreso activo aunque la autorización haya vencido; marcas e ID del mismo evento; observación; doble clic; respuesta de otro evento; lectura posterior vacía; escritura incierta y recuperación; descarte de respuestas tardías y conservación de la selección al refrescar listas.
 
-## Validación en vivo pendiente de registrar
+## Recorrido previsto en el corte técnico original
 
 1. Iniciar sesión con portería en el entorno desplegado y seleccionar una visita de prueba vigente. Antes del ingreso, usar **Ver ingreso/salida**: debe indicar que no hay ingreso y mantener la salida deshabilitada, sin enviar un POST de salida.
 2. Validar la autorización y comprobar el permiso. Pulsar **Registrar ingreso** una sola vez. Conservar la respuesta HTTP del POST y la lectura posterior del evento: ID del evento, ID de visita y `fechaIngreso`, con `fechaSalida: null`.
@@ -60,7 +70,7 @@ Los casos nuevos comprueban endpoints y Bearer; ausencia frente a error; ingreso
 4. Pulsar **Registrar salida**. Conservar el POST y `GET /acceso-visita/{eventoId}`: debe ser el mismo ID, conservar la misma `fechaIngreso` y añadir `fechaSalida` igual o posterior al ingreso. La vista debe indicar **Completado** y retirar la visita de los ingresos activos.
 5. Actualizar el movimiento todavía seleccionado y comprobar que conserva ambas marcas. Registrar en PMS-339 las comprobaciones adicionales de permisos, persistencia y casos de inconsistencia que se ejecuten realmente.
 
-Todavía no se afirma haber realizado estos pasos sobre un evento real como parte de este cambio. Las evidencias previas de autorización permitida y código inválido corresponden a PMS-332, no al registro de movimientos.
+La implementación original no atribuía estos pasos a una ejecución real. La actualización del 14/12 al inicio del documento incorpora la evidencia aportada posteriormente por Erick. Las evidencias previas de autorización permitida y código inválido corresponden a PMS-332, no al registro de movimientos.
 
 ## Límites de la integración
 
