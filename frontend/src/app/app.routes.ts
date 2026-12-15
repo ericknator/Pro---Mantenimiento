@@ -32,7 +32,7 @@ const adminPendientes: Route[] = [
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', volver: '/administrador/incidencias', volverTexto: 'Volver a Incidencias' },
   })),
-  ...ADMIN_MANTENIMIENTO_ACTIONS.filter((i) => !['/administrador/mantenimiento/programar', '/administrador/mantenimiento/activos', '/administrador/mantenimiento/historial', '/administrador/mantenimiento/indicadores', '/administrador/mantenimiento/costos', '/administrador/mantenimiento/calendario'].includes(i.route)).map((i) => ({
+  ...ADMIN_MANTENIMIENTO_ACTIONS.filter((i) => !['/administrador/mantenimiento/programar', '/administrador/mantenimiento/activos', '/administrador/mantenimiento/historial', '/administrador/mantenimiento/indicadores', '/administrador/mantenimiento/costos', '/administrador/mantenimiento/calendario', '/administrador/mantenimiento/correctivo'].includes(i.route)).map((i) => ({
     path: i.route.replace('/administrador/', ''),
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', menu: 'rail', volver: '/administrador/mantenimiento', volverTexto: 'Volver a Mantenimiento' },
@@ -121,6 +121,13 @@ export const routes: Routes = [
         data: { menu: 'rail', fondo: 'terraza' },
         loadComponent: () =>
           import('./features/administrador/mantenimiento/historial/historial-activo.component').then((m) => m.HistorialActivoComponent),
+      },
+      {
+        path: 'mantenimiento/correctivo',
+        title: 'Mantenimiento correctivo',
+        data: { menu: 'rail', fondo: 'terraza', vista: 'correctivos' },
+        loadComponent: () =>
+          import('./features/mantenimiento/actividad/actividad-mantenimiento.component').then((m) => m.ActividadMantenimientoComponent),
       },
       {
         path: 'mantenimiento/calendario',
@@ -316,8 +323,10 @@ export const routes: Routes = [
       {
         path: 'mantenimiento/correctivos',
         title: 'Mantenimientos correctivos',
-        data: { titulo: 'Mantenimientos correctivos', fondo: 'edificio', volver: '/mantenimiento', volverTexto: 'Volver a Mantenimiento' },
-        loadComponent: () => import('./features/placeholder/placeholder.component').then((m) => m.PlaceholderComponent),
+        canActivate: [roleGuard],
+        data: { menu: 'rail', fondo: 'terraza', vista: 'correctivos', roles: ['mantenimiento', 'administrador'] },
+        loadComponent: () =>
+          import('./features/mantenimiento/actividad/actividad-mantenimiento.component').then((m) => m.ActividadMantenimientoComponent),
       },
       {
         path: 'mantenimiento/calendario',
@@ -330,8 +339,10 @@ export const routes: Routes = [
       {
         path: 'mantenimiento/historial',
         title: 'Historial de mantenimientos',
-        data: { titulo: 'Historial de mantenimientos', fondo: 'edificio', volver: '/mantenimiento', volverTexto: 'Volver a Mantenimiento' },
-        loadComponent: () => import('./features/placeholder/placeholder.component').then((m) => m.PlaceholderComponent),
+        canActivate: [roleGuard],
+        data: { menu: 'rail', fondo: 'terraza', vista: 'historial', roles: ['mantenimiento', 'administrador'] },
+        loadComponent: () =>
+          import('./features/mantenimiento/actividad/actividad-mantenimiento.component').then((m) => m.ActividadMantenimientoComponent),
       },
          {
         path: 'modulo/alertas',

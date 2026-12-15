@@ -1,0 +1,38 @@
+<app-page-hero [title]="titulo" [subtitle]="subtitulo()" [backLink]="volver()" backLabel="Volver a Mantenimiento" tone="dark" />
+<section class="panel actividad" [attr.aria-label]="titulo">
+  <header class="cabecera"><h2 class="label">{{ vista === 'historial' ? 'Atenciones registradas' : 'Seguimiento de incidencias' }}</h2><button class="btn" type="button" (click)="actualizar()" [disabled]="cargando()">Actualizar</button></header>
+  @if (cargando()) { <p class="mensaje" role="status">Consultando los registros…</p> }
+  @else if (error()) { <div class="mensaje error" role="alert"><p>{{ error() }}</p><button class="btn" type="button" (click)="actualizar()">Reintentar</button></div> }
+  @else {
+    <div class="filtros">
+      <label class="buscar">Buscar<input type="search" placeholder="Código, activo, ubicación o responsable" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" /></label>
+      @if (vista === 'correctivos') {
+        <label>Estado<select [value]="estado()" (change)="estado.set($any($event.target).value)">
+          <option value="TODOS">Todos los estados</option><option value="REPORTADA">Reportada</option><option value="CLASIFICADA">Clasificada</option><option value="ASIGNADA">Asignada</option><option value="EN_ATENCION">En atención</option><option value="SOLUCIONADA">Solucionada</option><option value="CERRADA">Cerrada</option><option value="REABIERTA">Reabierta</option>
+        </select></label>
+      } @else {
+        <label>Tipo de atención<select [value]="origen()" (change)="origen.set($any($event.target).value)"><option value="TODOS">Todos los tipos</option><option value="PREVENTIVO">Preventivo</option><option value="CORRECTIVO">Correctivo</option></select></label>
+      }
+      <button class="btn" type="button" (click)="limpiar()">Limpiar filtros</button>
+    </div>
+    @for (aviso of avisos(); track $index) { <p class="aviso" role="status">{{ aviso }}</p> }
+    @if (sinFecha()) { <p class="aviso" role="status">{{ sinFecha() }} registro(s) no tienen una fecha válida disponible. Se muestran sin asignarles otra fecha.</p> }
+    <p class="resumen" aria-live="polite">{{ visibles().length }} {{ visibles().length === 1 ? 'registro' : 'registros' }} {{ busqueda() || estado() !== 'TODOS' || origen() !== 'TODOS' ? 'con los filtros seleccionados' : 'disponibles' }}.</p>
+    @if (!visibles().length) {
+      <div class="mensaje vacio"><p>{{ registros().length ? 'No hay registros que coincidan con los filtros.' : (vista === 'historial' ? 'No hay atenciones registradas disponibles para esta consulta.' : 'No hay incidencias disponibles para esta consulta.') }}</p>
+        @if (registros().length) { <button class="btn" type="button" (click)="limpiar()">Ver todos los registros</button> }
+      </div>
+    }
+    <div class="registros">
+      @for (registro of visibles(); track registro.id) {
+        <article class="registro">
+          <header><span class="tipo">{{ registro.origen === 'PREVENTIVO' ? 'Preventivo' : 'Correctivo' }}</span><span class="estado">{{ registro.estado }}</span></header>
+          <h3>{{ registro.codigo }}</h3><p class="descripcion">{{ registro.descripcion }}</p>
+          <dl><div><dt>Activo</dt><dd>{{ registro.activo }}</dd></div><div><dt>Ubicación</dt><dd>{{ registro.ubicacion }}</dd></div><div><dt>{{ registro.origen === 'PREVENTIVO' ? 'Ejecutor' : 'Responsable actual' }}</dt><dd>{{ registro.responsable }}</dd></div><div><dt>{{ registro.etiquetaFecha }}</dt><dd>{{ fechaTexto(registro.fecha) }}</dd></div></dl>
+          <a class="btn" [routerLink]="rutaDetalle(registro)">{{ registro.origen === 'PREVENTIVO' ? 'Ver tarea' : 'Ver incidencia' }}</a>
+        </article>
+      }
+    </div>
+    @if (vista === 'historial') { <p class="nota">Las intervenciones preventivas corresponden a tareas disponibles en esta consulta. Los correctivos se muestran cuando figuran solucionados o cerrados; su fecha corresponde a la solución registrada.</p> }
+  }
+</section>

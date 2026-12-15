@@ -19,9 +19,13 @@ try {
       module: 'CommonJS', moduleResolution: 'node', importHelpers: false, declaration: false },
     angularCompilerOptions: { strictTemplates: true },
     files: [join(frontend, 'src/app/features/mantenimiento/calendario/calendario-mantenimiento.component.ts'),
-      join(frontend, 'src/app/features/perfil/mi-perfil.component.ts')], include: [], exclude: [],
+      join(frontend, 'src/app/features/perfil/mi-perfil.component.ts'),
+      join(frontend, 'src/app/features/mantenimiento/actividad/actividad-mantenimiento.component.ts'),
+      join(frontend, 'src/app/features/mantenimiento/mantenimiento.component.ts')], include: [], exclude: [],
   }));
   ejecutar([join(frontend, 'node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js'), '-p', config]);
   ejecutar(['--test', '--test-isolation=none', '--test-reporter=tap', join(__dirname, 'pantallas.test.cjs')],
+    { ...process.env, SPRINT4_PANTALLAS_QA_OUTDIR: out });
+  ejecutar(['--test', '--test-isolation=none', '--test-reporter=tap', join(__dirname, 'actividad.test.cjs')],
     { ...process.env, SPRINT4_PANTALLAS_QA_OUTDIR: out });
 } finally { rmSync(out, { recursive: true, force: true }); }

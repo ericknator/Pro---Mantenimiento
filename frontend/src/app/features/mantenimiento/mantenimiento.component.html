@@ -1,11 +1,19 @@
 <app-page-hero
   eyebrow="CONDOMINIO NUEVO ALCÁZAR"
   title="Mantenimientos"
-  subtitle="5 opciones disponibles en este módulo."
+  [subtitle]="acciones().length ? acciones().length + ' opciones disponibles en este módulo.' : 'Consulta el seguimiento de tus atenciones.'"
 />
+@if (acciones().length) {
 <app-tile-panel
   class="dock"
   title="Mantenimientos"
-  subtitle="5 opciones"
-  [items]="acciones"
+  [subtitle]="acciones().length + ' opciones'"
+  [items]="acciones()"
 />
+} @else {
+  <section class="panel dock">
+    <h2 class="label">Seguimiento de atenciones</h2>
+    <p>Consulta las incidencias de tu cuenta para revisar su atención y estado.</p>
+    <a class="btn" [routerLink]="esResidente() ? '/incidencias/mis-incidencias' : '/incidencias/asignadas'">{{ esResidente() ? 'Mis incidencias' : 'Incidencias asignadas' }}</a>
+  </section>
+}

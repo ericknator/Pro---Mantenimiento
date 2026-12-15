@@ -1,0 +1,24 @@
+:host { display: grid; gap: 24px; }
+.actividad { padding: 24px; }
+.cabecera { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+h2, h3 { margin: 0; } h2 { color: var(--c-primary); }
+.filtros { display: flex; align-items: end; flex-wrap: wrap; gap: 14px; padding: 24px 0 16px; }
+label { display: grid; gap: 6px; font-size: .85rem; font-weight: 600; }
+.buscar { flex: 1; min-width: min(100%, 240px); }
+input, select { min-height: 42px; min-width: 0; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: var(--c-ink); font: inherit; }
+input:focus-visible, select:focus-visible, .btn:focus-visible { outline: 3px solid #0d9488; outline-offset: 3px; }
+.registros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.registro { padding: 20px; border: 1px solid #e2e8f0; border-radius: 16px; }
+.registro header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.tipo, .estado { border-radius: 999px; padding: 5px 9px; font-size: .7rem; background: #eff6ff; color: #1d4ed8; }
+.estado { background: #f0fdfa; color: #0f766e; }
+.descripcion { white-space: pre-wrap; line-height: 1.5; margin: 10px 0 16px; }
+h3, dd, .descripcion { overflow-wrap: anywhere; }
+dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+dt { font-size: .75rem; color: var(--c-muted); } dd { margin: 5px 0 0; font-size: .85rem; }
+.resumen, .nota { font-size: .8rem; color: var(--c-muted); line-height: 1.5; }
+.nota { margin-top: 24px; } .mensaje { text-align: center; padding: 32px 12px; line-height: 1.5; }
+.error { color: #b91c1c; } .vacio { color: var(--c-muted); }
+.aviso { padding: 12px; border-radius: 10px; background: #fffbeb; color: #854d0e; font-size: .8rem; line-height: 1.5; }
+@media (max-width: 760px) { .registros { grid-template-columns: 1fr; } }
+@media (max-width: 420px) { .actividad, .registro { padding: 16px; } dl { grid-template-columns: 1fr; } .cabecera { align-items: start; } }
