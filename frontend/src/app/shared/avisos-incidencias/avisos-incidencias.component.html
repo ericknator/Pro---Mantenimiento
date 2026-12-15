@@ -1,43 +1,43 @@
 <p class="solo-lectura" role="status">{{ anuncio() }}</p>
 @if (panelAbierto()) {
-  <aside id="seguimiento-incidencias" class="avisos" aria-label="Seguimiento de incidencias">
+  <aside id="seguimiento-incidencias" class="avisos" aria-labelledby="seguimiento-titulo">
     <header>
-      <h2>{{ verEstados() ? 'Estado actual de incidencias' : 'Actualizaciones de incidencias' }}</h2>
-      <button type="button" class="cerrar" (click)="cerrarTodos()" aria-label="Cerrar seguimiento de incidencias">×</button>
+      <span class="cabecera-icono material-symbols-rounded" aria-hidden="true">engineering</span>
+      <div class="cabecera-texto"><span class="etiqueta">INCIDENCIAS</span><h2 id="seguimiento-titulo">Seguimiento técnico</h2></div>
+      <button type="button" class="cerrar" (click)="cerrarTodos()" aria-label="Cerrar seguimiento de incidencias"><span class="material-symbols-rounded" aria-hidden="true">close</span></button>
     </header>
-    <p class="explicacion">{{ verEstados() ? 'Incidencias en atención o con solución registrada. Se muestran también al ingresar.' : 'Cambios detectados mientras la aplicación está abierta.' }}</p>
+    <nav class="vistas" aria-label="Vista del seguimiento">
+      <button type="button" [class.activa]="verEstados()" [attr.aria-pressed]="verEstados()" (click)="verEstados.set(true); mostrarTodos.set(false)">Estado actual <span>{{ estadosActuales().length }}</span></button>
+      <button type="button" [class.activa]="!verEstados()" [attr.aria-pressed]="!verEstados()" (click)="verEstados.set(false); mostrarTodos.set(false)">Cambios <span>{{ avisos().length }}</span></button>
+    </nav>
+    <p class="explicacion">{{ verEstados() ? 'En atención y con solución registrada.' : 'Detectados durante esta sesión.' }}</p>
     @if (registros().length) {
       <div class="lista">
         @for (aviso of visibles(); track aviso.clave) {
           <article class="aviso" [class.solucion]="aviso.estado === 'SOLUCIONADA'">
-            <div class="titulo">
-              <h3>{{ verEstados() && aviso.estado === 'EN_ATENCION' ? 'En atención' : titulo(aviso) }}</h3>
-              @if (!verEstados()) { <button type="button" class="cerrar" (click)="cerrar(aviso.clave)" [attr.aria-label]="'Cerrar aviso de ' + aviso.codigo">×</button> }
+            <span class="estado-icono material-symbols-rounded" aria-hidden="true">{{ aviso.estado === 'SOLUCIONADA' ? 'task_alt' : 'handyman' }}</span>
+            <div class="aviso-contenido">
+              <div class="titulo"><span class="estado">{{ verEstados() && aviso.estado === 'EN_ATENCION' ? 'En atención' : titulo(aviso) }}</span>
+                @if (!verEstados()) { <button type="button" class="cerrar cerrar-aviso" (click)="cerrar(aviso.clave)" [attr.aria-label]="'Cerrar aviso de ' + aviso.codigo"><span class="material-symbols-rounded" aria-hidden="true">close</span></button> }
+              </div>
+              <h3 class="codigo">{{ aviso.codigo }}</h3>
+              <p class="descripcion">{{ aviso.estado === 'EN_ATENCION' ? 'El trabajo de mantenimiento está en curso.' : 'La solución está registrada para su revisión.' }}</p>
+              <p class="responsable"><span class="material-symbols-rounded" aria-hidden="true">person_outline</span>{{ aviso.responsable || 'Responsable no disponible' }}</p>
+              <button type="button" class="detalle" (click)="abrir(aviso)" [disabled]="abriendo() !== null">{{ abriendo() === aviso.clave ? 'Consultando…' : 'Ver incidencia' }}<span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></button>
+              @if (errorDetalle() === aviso.clave) { <p class="fallo-detalle" role="alert">No se pudo abrir el detalle. Intenta nuevamente.</p> }
             </div>
-            <p class="codigo">{{ aviso.codigo }}</p><p>{{ detalle(aviso) }}</p>
-            <p class="responsable">Responsable: {{ aviso.responsable || 'No disponible' }}</p>
-            <button type="button" class="detalle" (click)="abrir(aviso)" [disabled]="abriendo() !== null">{{ abriendo() === aviso.clave ? 'Consultando detalle…' : 'Ver incidencia' }}</button>
-            @if (errorDetalle() === aviso.clave) { <p class="fallo-detalle" role="alert">No se pudo abrir el detalle. Intenta nuevamente.</p> }
           </article>
         }
       </div>
-      @if (registros().length > 3) { <button type="button" class="ver-todos" (click)="mostrarTodos.set(!mostrarTodos())" [attr.aria-expanded]="mostrarTodos()">{{ mostrarTodos() ? 'Mostrar 3' : 'Ver las ' + registros().length + ' incidencias' }}</button> }
+      @if (registros().length > 3) { <button type="button" class="ver-todos" (click)="mostrarTodos.set(!mostrarTodos())" [attr.aria-expanded]="mostrarTodos()">{{ mostrarTodos() ? 'Mostrar menos' : 'Ver las ' + registros().length + ' incidencias' }}<span class="material-symbols-rounded" aria-hidden="true">{{ mostrarTodos() ? 'expand_less' : 'expand_more' }}</span></button> }
     } @else if (cargando() && !consultado()) {
-      <p class="vacio" role="status">Consultando incidencias…</p>
+      <div class="vacio" role="status"><span class="material-symbols-rounded" aria-hidden="true">sync</span><p>Consultando incidencias…</p></div>
     } @else if (consultado()) {
-      <p class="vacio">{{ verEstados() ? 'No hay incidencias en atención o con solución registrada.' : 'No hay cambios nuevos para mostrar.' }}</p>
+      <div class="vacio"><span class="material-symbols-rounded" aria-hidden="true">inbox</span><h3>{{ verEstados() ? 'Sin casos en seguimiento' : 'Sin cambios nuevos' }}</h3><p>{{ verEstados() ? 'Aquí aparecerán las incidencias en atención o con solución registrada.' : 'Los próximos cambios se mostrarán aquí.' }}</p></div>
     }
     @if (error()) {
-      <div class="error" role="status"><p>{{ error() }}</p>@if (consultado()) { <p>Se conserva el último estado consultado.</p> }<button type="button" (click)="consultar()" [disabled]="cargando()">Reintentar</button></div>
+      <div class="error" role="status"><span class="material-symbols-rounded" aria-hidden="true">wifi_off</span><div><p>{{ error() }}</p>@if (consultado()) { <p>Se conserva el último estado consultado.</p> }<button type="button" (click)="consultar()" [disabled]="cargando()">Reintentar</button></div></div>
     }
-    <footer>
-      @if (!verEstados()) { <button type="button" class="ver-actuales" (click)="verEstados.set(true); mostrarTodos.set(false)">Ver estado actual</button> }
-      <span>{{ cargando() ? 'Actualizando…' : 'Se actualiza cada 20 segundos' }}</span>
-    </footer>
+    <footer><span class="sincronizacion"><i [class.pausado]="error()"></i>{{ error() ? 'Actualización pendiente' : cargando() ? 'Actualizando…' : 'Actualización cada 20 s' }}</span><button type="button" class="actualizar" (click)="consultar()" [disabled]="cargando()" aria-label="Actualizar seguimiento" title="Actualizar"><span class="material-symbols-rounded" aria-hidden="true">refresh</span></button></footer>
   </aside>
 }
-<button type="button" class="seguimiento" [class.con-error]="error()" (click)="alternarPanel()" [attr.aria-expanded]="panelAbierto()" aria-controls="seguimiento-incidencias">
-  <span>Seguimiento de incidencias</span>
-  <span class="cantidad">{{ error() ? '!' : consultado() ? estadosActuales().length : '…' }}</span>
-  <span class="solo-lectura">{{ error() ? 'No se pudo actualizar' : 'En atención o con solución registrada' }}</span>
-</button>

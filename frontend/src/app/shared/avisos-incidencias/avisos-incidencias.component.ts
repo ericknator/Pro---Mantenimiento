@@ -1,9 +1,10 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, Input, OnChanges, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, Input, OnChanges, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { AvisosIncidenciasService } from '../../core/services/avisos-incidencias.service';
 import { IncidenciasAdminService } from '../../core/services/incidencias-admin.service';
+import { SeguimientoIncidenciasUiService } from '../../core/services/seguimiento-incidencias-ui.service';
 import { EstadoParaAviso, SeguimientoAvisosIncidencias } from '../incidencias/seguimiento-avisos';
 
 interface AvisoIncidencia extends EstadoParaAviso { clave: number; }
@@ -20,6 +21,7 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
   private readonly documento = inject(DOCUMENT);
   private readonly detalleAdmin = inject(IncidenciasAdminService);
   private readonly router = inject(Router);
+  private readonly interfaz = inject(SeguimientoIncidenciasUiService);
   private intervalo: ReturnType<typeof setInterval> | null = null;
   private version = 0;
   private esperando = false;
@@ -31,8 +33,8 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
   readonly error = signal('');
   readonly cargando = signal(false);
   readonly mostrarTodos = signal(false);
-  readonly panelAbierto = signal(false);
-  readonly verEstados = signal(false);
+  readonly panelAbierto = this.interfaz.abierto;
+  readonly verEstados = this.interfaz.verEstados;
   readonly consultado = signal(false);
   readonly estadosActuales = signal<AvisoIncidencia[]>([]);
   readonly abriendo = signal<number | null>(null);
@@ -72,6 +74,7 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
     this.verEstados.set(false);
     this.consultado.set(false);
     this.estadosActuales.set([]);
+    this.interfaz.reiniciar();
     this.abriendo.set(null);
     this.errorDetalle.set(null);
   }
@@ -89,6 +92,7 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
       this.estadosActuales.set(datos.filter(dato => ['EN_ATENCION', 'SOLUCIONADA'].includes(dato.estado))
         .sort((a, b) => a.id - b.id).map(dato => ({ ...dato, clave: -dato.id })));
       this.consultado.set(true);
+      this.interfaz.total.set(this.estadosActuales().length);
       const actuales = new Map(datos.map(dato => [dato.id, dato]));
       const vigentes = new Map(this.avisos().filter(aviso => {
         const actual = actuales.get(aviso.id);
@@ -102,10 +106,12 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
       if (cambios.length && !this.panelAbierto()) { this.verEstados.set(false); this.panelAbierto.set(true); }
       if (![...this.avisos(), ...this.estadosActuales()].some(aviso => aviso.clave === this.errorDetalle())) this.errorDetalle.set(null);
       this.error.set('');
+      this.interfaz.error.set(false);
     } catch {
       if (version === this.version && this.sesionValida()) {
         if (!this.error()) { this.verEstados.set(true); this.panelAbierto.set(true); }
         this.error.set('No se pudieron actualizar las incidencias.');
+        this.interfaz.error.set(true);
       }
     } finally {
       if (version === this.version) { this.esperando = false; this.cargando.set(false); }
@@ -117,6 +123,8 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
     if (!this.avisos().length && !this.verEstados()) this.panelAbierto.set(false);
   }
   cerrarTodos(): void { this.avisos.set([]); this.panelAbierto.set(false); this.mostrarTodos.set(false); this.errorDetalle.set(null); }
+  @HostListener('document:keydown.escape')
+  cerrarConTeclado(): void { if (this.panelAbierto()) this.cerrarTodos(); }
   alternarPanel(): void {
     if (this.panelAbierto()) { this.cerrarTodos(); return; }
     this.verEstados.set(true);

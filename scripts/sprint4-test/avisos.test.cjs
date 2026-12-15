@@ -23,6 +23,7 @@ try {
 } finally { Module._load = original; }
 const { leerEstadosParaAvisos, SeguimientoAvisosIncidencias } = load('shared/incidencias/seguimiento-avisos');
 const { API_BASE_URL } = load('core/config/api.config');
+const { SeguimientoIncidenciasUiService } = load('core/services/seguimiento-incidencias-ui.service');
 const cerrar = [];
 afterEach(() => { cerrar.splice(0).forEach(fn => fn()); firebase.currentUser = { getIdToken: async () => 'token-controlado' }; });
 const perfil = (id = '1', rol = 'administrador') => ({ id, rol, nombre: 'Admin Prueba', correo: 'admin@example.test', unidad: '' });
@@ -43,7 +44,7 @@ function pantalla(consultar = async () => [], cuenta = perfil(), opciones = {}) 
   const documento = { visibilityState: 'visible', addEventListener: (tipo, cb) => listeners.add(cb), removeEventListener: (tipo, cb) => listeners.delete(cb) };
   const navegaciones = [], cache = signal(opciones.cache ?? []);
   const consultarDetalle = opciones.detalle ?? (async id => ({ id, estadoCodigo: 'EN_ATENCION' }));
-  const injector = createEnvironmentInjector([{ provide: AuthService, useValue: { usuario } },
+  const injector = createEnvironmentInjector([SeguimientoIncidenciasUiService, { provide: AuthService, useValue: { usuario } },
     { provide: AvisosIncidenciasService, useValue: { consultar } }, { provide: DOCUMENT, useValue: documento },
     { provide: IncidenciasAdminService, useValue: { incidencias: cache, consultarDetalle } },
     { provide: Router, useValue: { navigate: async ruta => { navegaciones.push(ruta); return opciones.navegacion ?? true; } } }]);

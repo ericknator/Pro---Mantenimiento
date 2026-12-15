@@ -12,7 +12,7 @@ El aviso expresa el estado confirmado por la consulta. No registra una lectura d
 
 El componente se integra en la raíz de la aplicación con carga diferida para la cuenta administrativa. Se mantiene al navegar entre las pantallas de ese usuario, incluido Mi perfil, y se destruye al perder el rol. No se modifica el dashboard general ni el popup de alertas coordinados con Hans.
 
-- La primera respuesta válida establece la referencia sin anunciar estados históricos como cambios nuevos. Un botón permanente **Seguimiento de incidencias** permite abrir los casos actualmente EN_ATENCION o SOLUCIONADA, aunque el administrador haya ingresado después del cambio. El contador representa esos casos, no notificaciones sin leer.
+- La primera respuesta válida establece la referencia sin anunciar estados históricos como cambios nuevos. Un acceso **Seguimiento de incidencias** en la barra superior, junto a las notificaciones, permite abrir los casos actualmente EN_ATENCION o SOLUCIONADA, aunque el administrador haya ingresado después del cambio. El contador representa esos casos, no notificaciones sin leer.
 - Mientras la pestaña esté visible, consulta **GET `/incidencia`** cada **20 segundos**, con Bearer Firebase. En segundo plano pausa las consultas nuevas; al volver consulta de inmediato.
 - Detecta entradas a EN_ATENCION y SOLUCIONADA desde el estado anterior observado. También puede detectar una incidencia que apareció en ese estado entre consultas o un responsable distinto en ese estado. No necesita observar todos los pasos intermedios.
 - El mismo estado y responsable no generan avisos repetidos por cada consulta o por cambiar `actualizadoEn`. Un nuevo ciclo de atención después de reapertura/asignación puede volver a avisar.
@@ -37,9 +37,9 @@ La lectura adicional no modifica clasificación, asignación, aceptación o solu
 | Comprobación | Resultado |
 | --- | --- |
 | `node scripts/sprint4-test/run-avisos.cjs` | 26 pruebas controladas aprobadas |
-| Ejecutor con `SPRINT4_DOM_MODULE` (comando abajo) | 3 pruebas de renderizado y ciclo de vida Angular aprobadas |
+| Ejecutor con `SPRINT4_DOM_MODULE` (comando abajo) | 4 pruebas de renderizado y ciclo de vida Angular aprobadas |
 | Plantilla raíz y componente | Compilación Angular estricta dentro del ejecutor |
-| Desde frontend: `node node_modules/@angular/cli/bin/ng.js build --configuration production` | Aprobada; entrada inicial 451.84 kB, dentro del presupuesto de 500 kB |
+| Desde frontend: `node node_modules/@angular/cli/bin/ng.js build --configuration production` | Aprobada; entrada inicial 454.47 kB, dentro del presupuesto de 500 kB |
 | `git diff --check` | Sin errores |
 
 Las pruebas verifican referencia inicial silenciosa, avisos únicos, reapertura, altas entre consultas, ausencia temporal, datos mal formados, Bearer y rol, timeout, periodicidad y visibilidad con reloj controlado, cierre de avisos, sustitución de estado y responsable, concurrencia, destrucción, cambio de perfil, pérdida de rol, recuperación después de error, más de tres avisos, datos reactivos de la cuenta, navegación y caché del detalle, fallo al abrirlo y validación de su identidad/fecha.
@@ -48,7 +48,7 @@ La compilación conserva advertencias anteriores de `TodasComponent`, presupuest
 
 ## Comprobación breve del equipo
 
-1. Recargar el administrador y pulsar **Seguimiento de incidencias**, abajo a la derecha. Verificar que una incidencia ya solucionada aparezca con su código y responsable si el servidor aún la devuelve SOLUCIONADA. Si ya está CERRADA, no corresponde incluirla en este resumen. Para validar cambios posteriores, mantener abierta una cuenta administrativa en una ventana normal, con la versión actualizada. Usar mantenimiento en incógnito, otro navegador o equipo para que el cambio de cuenta no cierre la sesión administrativa.
+1. Recargar el administrador y pulsar el icono **Seguimiento de incidencias** de la barra superior, junto a las notificaciones. Verificar que una incidencia ya solucionada aparezca con su código y responsable si el servidor aún la devuelve SOLUCIONADA. Si ya está CERRADA, no corresponde incluirla en este resumen. Para validar cambios posteriores, mantener abierta una cuenta administrativa en una ventana normal, con la versión actualizada. Usar mantenimiento en incógnito, otro navegador o equipo para que el cambio de cuenta no cierre la sesión administrativa.
 2. Elegir una incidencia ASIGNADA a ese técnico. Con el administrador abierto antes de la aceptación, pulsar **Aceptar** desde mantenimiento y volver al administrador. En la siguiente consulta debe aparecer **Atención iniciada**, con el mismo código y responsable.
 3. Dejar pasar otra consulta sin cambiar el caso: no debe aparecer otro aviso. Cerrar la tarjeta y verificar que no se repita por el mismo estado.
 4. Con mantenimiento, completar la atención mediante el flujo existente. El administrador debe recibir **Solución registrada**; no se debe afirmar que el caso está Cerrado antes de que el residente confirme.
@@ -58,7 +58,7 @@ Esta comprobación se limita al comportamiento nuevo. No solicita repetir la val
 
 ## Registro para Anexo A
 
-Herramienta: ChatGPT/Codex. Fase: desarrollo e integración frontend del Sprint 4. Actividad: revisión de la aceptación existente, avisos globales administrativos con sondeo y control de sesión, lectura actualizada del detalle, pruebas controladas y documentación. Artefactos: componente de avisos, seguimiento de estados, servicio frontend de consulta, lectura del detalle administrativo, integración en AppComponent, ejecutor y pruebas. Validación técnica: 26 pruebas controladas, 3 pruebas DOM/Angular y compilación descritas arriba. Validación visual/funcional del equipo: por registrar. No se generaron datos operativos, eventos Scrum, resultados de producción ni tareas cerradas ficticias.
+Herramienta: ChatGPT/Codex. Fase: desarrollo e integración frontend del Sprint 4. Actividad: revisión de la aceptación existente, avisos globales administrativos con sondeo y control de sesión, lectura actualizada del detalle, pruebas controladas y documentación. Artefactos: componente de avisos, seguimiento de estados, servicio frontend de consulta, lectura del detalle administrativo, integración en AppComponent, ejecutor y pruebas. Validación técnica: 26 pruebas controladas, 4 pruebas DOM/Angular y compilación descritas arriba. Validación visual/funcional del equipo: por registrar. No se generaron datos operativos, eventos Scrum, resultados de producción ni tareas cerradas ficticias.
 
 ## Ajuste por comprobación compartida del equipo
 
@@ -66,7 +66,7 @@ Erick compartió capturas de INC-2026-0002 solucionada desde mantenimiento y del
 
 Se añadió el acceso permanente al resumen actual para cubrir esa secuencia. Cerrar el panel lo contrae y conserva el botón; un cambio posterior vuelve a abrir el aviso. El resumen retira casos cerrados en la siguiente respuesta válida y, ante un error, advierte que conserva el último resultado. Se limpia al perder la cuenta. Abrir un caso consulta su detalle actualizado y contrae el resumen. La aceptación del equipo en producción de este ajuste queda por comprobar; no requiere repetir toda la atención ni cambiar registros operativos para ver estados existentes.
 
-Las tres pruebas adicionales usan TestBed, DOM simulado y servicios controlados: inicialización mediante Input real y consulta de una solución anterior al ingreso; apertura automática de un cambio posterior; carga diferida desde AppComponent al identificar al administrador y destrucción al salir. No son una sesión autenticada de producción ni una revisión visual del diseño.
+Las cuatro pruebas adicionales usan TestBed, DOM simulado y servicios controlados: inicialización mediante Input real y consulta de una solución anterior al ingreso; apertura automática de un cambio posterior; carga diferida desde AppComponent al identificar al administrador y destrucción al salir. No son una sesión autenticada de producción ni una revisión visual del diseño.
 
 Para ejecutarlas sin añadir dependencias a la aplicación:
 
@@ -74,3 +74,9 @@ Para ejecutarlas sin añadir dependencias a la aplicación:
 npm install --prefix /tmp/pms-avisos-dom happy-dom@20.8.3 --no-audit --no-fund
 SPRINT4_DOM_MODULE=/tmp/pms-avisos-dom/node_modules/happy-dom node scripts/sprint4-test/run-avisos.cjs
 ```
+
+## Integración visual en la cabecera
+
+Por solicitud de Erick, el acceso deja de ser un botón flotante inferior y se integra en la barra superior administrativa con icono técnico y contador compacto. La campana de notificaciones conserva su destino. El panel aparece arriba a la derecha y utiliza los colores, tipografía, bordes redondeados y superficies del diseño de la aplicación. Separa Estado actual y Cambios, utiliza tarjetas con distintivos de atención/solución, permite actualizar manualmente y cerrar con Esc. Se adapta a pantallas pequeñas y respeta la preferencia de movimiento reducido.
+
+El monitor sigue en la raíz: navegar entre pantallas no reinicia la referencia ni crea un segundo sondeo. Un servicio de estado de interfaz sincroniza el botón de la cabecera con el panel, el contador y los errores; no escribe datos ni agrega eventos de negocio. Las pruebas DOM ahora accionan el botón real de la cabecera y comprueban que solo lo vea el administrador, que comparta el panel y que refleje errores. Resultado: 26 pruebas controladas y 4 DOM/Angular aprobadas; compilación de producción aprobada con 454.47 kB iniciales. La apreciación visual del equipo en producción aún debe registrarse.

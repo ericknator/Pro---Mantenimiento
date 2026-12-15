@@ -24,6 +24,8 @@ try {
   ({ AvisosIncidenciasComponent } = load('shared/avisos-incidencias/avisos-incidencias.component'));
   ({ AppComponent } = load('app.component'));
 } finally { Module._load = original; }
+const { HeaderComponent } = load('layout/header/header.component');
+const { SeguimientoIncidenciasUiService } = load('core/services/seguimiento-incidencias-ui.service');
 const { leerEstadosParaAvisos } = load('shared/incidencias/seguimiento-avisos');
 TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
 afterEach(() => TestBed.resetTestingModule());
@@ -31,7 +33,7 @@ after(() => ventana.happyDOM.abort());
 const cuenta = { id: '1', rol: 'administrador' };
 const fila = estado => ({ id: 2, codigo: 'INC-2026-0002', estado: { codigo: estado }, responsableActual: { id: 3, nombres: 'Mantenimiento' } });
 async function configurar(componente, consultar, usuario = signal(cuenta)) {
-  TestBed.configureTestingModule({ imports: [componente], deferBlockBehavior: DeferBlockBehavior.Playthrough,
+  TestBed.configureTestingModule({ imports: [componente, HeaderComponent], deferBlockBehavior: DeferBlockBehavior.Playthrough,
     providers: [provideExperimentalZonelessChangeDetection(), provideRouter([]),
       { provide: AuthService, useValue: { usuario } }, { provide: AvisosIncidenciasService, useValue: { consultar } },
       { provide: IncidenciasAdminService, useValue: { incidencias: signal([]) } }] });
@@ -47,10 +49,13 @@ test('Angular inicializa el sondeo y permite abrir en pantalla una solución ant
   await fixture.whenStable(); fixture.detectChanges();
   const host = fixture.nativeElement;
   assert.equal(llamadas, 1); assert.equal(host.querySelector('aside'), null);
-  const boton = host.querySelector('button.seguimiento'); assert.ok(boton); assert.equal(boton.getAttribute('aria-expanded'), 'false');
-  assert.equal(boton.querySelector('.cantidad').textContent.trim(), '1');
-  boton.click(); await fixture.whenStable(); fixture.detectChanges();
-  assert.ok(host.querySelector('aside').textContent.includes('Estado actual de incidencias'));
+  assert.equal(host.querySelector('button.seguimiento'), null);
+  const cabecera = TestBed.createComponent(HeaderComponent); cabecera.detectChanges();
+  const boton = cabecera.nativeElement.querySelector('button.seguimiento'); assert.ok(boton); assert.equal(boton.getAttribute('aria-expanded'), 'false');
+  assert.equal(boton.querySelector('.seguimiento__cantidad').textContent.trim(), '1');
+  boton.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+  assert.ok(host.querySelector('aside').textContent.includes('Seguimiento técnico'));
+  assert.ok(host.querySelector('nav').textContent.includes('Estado actual'));
   assert.ok(host.querySelector('article').textContent.includes('INC-2026-0002'));
   assert.ok(host.querySelector('article').textContent.includes('Solución registrada'));
   assert.equal(fixture.componentInstance.avisos().length, 0);
@@ -62,14 +67,31 @@ test('El aviso de atención se abre en el DOM cuando la consulta detecta un camb
   estado = 'EN_ATENCION'; await fixture.componentInstance.consultar(); fixture.detectChanges();
   assert.ok(fixture.nativeElement.querySelector('article').textContent.includes('Atención iniciada'));
   fixture.nativeElement.querySelector('header button').click(); fixture.detectChanges();
-  assert.equal(fixture.nativeElement.querySelector('aside'), null); assert.ok(fixture.nativeElement.querySelector('button.seguimiento'));
+  assert.equal(fixture.nativeElement.querySelector('aside'), null);
+  assert.equal(TestBed.inject(SeguimientoIncidenciasUiService).total(), 1);
 });
 test('La raíz carga el seguimiento diferido al identificar al administrador y lo retira al salir', async () => {
   const usuario = signal(null); let llamadas = 0;
   const fixture = await configurar(AppComponent, async () => { llamadas++; return leerEstadosParaAvisos([fila('SOLUCIONADA')]); }, usuario);
-  await fixture.whenStable(); assert.equal(fixture.nativeElement.querySelector('button.seguimiento'), null); assert.equal(llamadas, 0);
+  await fixture.whenStable(); assert.equal(fixture.nativeElement.querySelector('app-avisos-incidencias'), null); assert.equal(llamadas, 0);
   usuario.set(cuenta); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-  assert.ok(fixture.nativeElement.querySelector('button.seguimiento')); assert.equal(llamadas, 1);
+  assert.ok(fixture.nativeElement.querySelector('app-avisos-incidencias')); assert.equal(llamadas, 1);
+  assert.equal(TestBed.inject(SeguimientoIncidenciasUiService).total(), 1);
   usuario.set(null); fixture.detectChanges(); await fixture.whenStable();
   assert.equal(fixture.nativeElement.querySelector('app-avisos-incidencias'), null);
+});
+
+test('La cabecera reserva el acceso al administrador y refleja el panel y los errores de consulta', async () => {
+  const usuario = signal(cuenta);
+  const fixture = await configurar(HeaderComponent, async () => [], usuario);
+  const ui = TestBed.inject(SeguimientoIncidenciasUiService);
+  let boton = fixture.nativeElement.querySelector('button.seguimiento'); assert.ok(boton);
+  ui.total.set(3); fixture.detectChanges(); assert.equal(boton.querySelector('.seguimiento__cantidad').textContent.trim(), '3');
+  boton.click(); fixture.detectChanges(); assert.equal(ui.abierto(), true); assert.equal(ui.verEstados(), true);
+  assert.equal(boton.getAttribute('aria-expanded'), 'true');
+  ui.error.set(true); fixture.detectChanges(); assert.equal(boton.querySelector('.seguimiento__cantidad').textContent.trim(), '!');
+  assert.ok(boton.getAttribute('aria-label').includes('no se pudo actualizar'));
+  usuario.set({ id: '2', rol: 'mantenimiento' }); fixture.detectChanges();
+  assert.equal(fixture.nativeElement.querySelector('button.seguimiento'), null);
+  assert.ok(fixture.nativeElement.querySelector('a.bell'));
 });
