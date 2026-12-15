@@ -11,7 +11,8 @@ const modulosPendientes: Route[] = [...NAV_ITEMS, NOTIFICACIONES_ITEM, ...MANTEN
   .filter((i) =>
     i.route.startsWith('/modulo/') &&
     i.route !== '/modulo/alertas' &&
-    i.route !== '/modulo/visitas'
+    i.route !== '/modulo/visitas' &&
+    i.route !== '/modulo/mi-perfil'
   )
   .map((i) => ({
     path: i.route.substring(1),
@@ -31,7 +32,7 @@ const adminPendientes: Route[] = [
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', volver: '/administrador/incidencias', volverTexto: 'Volver a Incidencias' },
   })),
-  ...ADMIN_MANTENIMIENTO_ACTIONS.filter((i) => !['/administrador/mantenimiento/programar', '/administrador/mantenimiento/activos', '/administrador/mantenimiento/historial', '/administrador/mantenimiento/indicadores', '/administrador/mantenimiento/costos'].includes(i.route)).map((i) => ({
+  ...ADMIN_MANTENIMIENTO_ACTIONS.filter((i) => !['/administrador/mantenimiento/programar', '/administrador/mantenimiento/activos', '/administrador/mantenimiento/historial', '/administrador/mantenimiento/indicadores', '/administrador/mantenimiento/costos', '/administrador/mantenimiento/calendario'].includes(i.route)).map((i) => ({
     path: i.route.replace('/administrador/', ''),
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', menu: 'rail', volver: '/administrador/mantenimiento', volverTexto: 'Volver a Mantenimiento' },
@@ -120,6 +121,13 @@ export const routes: Routes = [
         data: { menu: 'rail', fondo: 'terraza' },
         loadComponent: () =>
           import('./features/administrador/mantenimiento/historial/historial-activo.component').then((m) => m.HistorialActivoComponent),
+      },
+      {
+        path: 'mantenimiento/calendario',
+        title: 'Calendario de mantenimiento',
+        data: { menu: 'rail', fondo: 'terraza' },
+        loadComponent: () =>
+          import('./features/mantenimiento/calendario/calendario-mantenimiento.component').then((m) => m.CalendarioMantenimientoComponent),
       },
       {
         path: 'mantenimiento/indicadores',
@@ -314,8 +322,10 @@ export const routes: Routes = [
       {
         path: 'mantenimiento/calendario',
         title: 'Calendario de mantenimiento',
-        data: { titulo: 'Calendario de mantenimiento', fondo: 'edificio', volver: '/mantenimiento', volverTexto: 'Volver a Mantenimiento' },
-        loadComponent: () => import('./features/placeholder/placeholder.component').then((m) => m.PlaceholderComponent),
+        canActivate: [roleGuard],
+        data: { menu: 'rail', fondo: 'terraza', roles: ['mantenimiento', 'administrador'] },
+        loadComponent: () =>
+          import('./features/mantenimiento/calendario/calendario-mantenimiento.component').then((m) => m.CalendarioMantenimientoComponent),
       },
       {
         path: 'mantenimiento/historial',
@@ -364,6 +374,12 @@ export const routes: Routes = [
         title: 'Detalle de alerta',
         data: { titulo: 'Detalle de alerta', fondo: 'edificio', volver: '/modulo/alertas', volverTexto: 'Volver a Alertas' },
         loadComponent: () => import('./features/placeholder/placeholder.component').then((m) => m.PlaceholderComponent),
+      },
+      {
+        path: 'modulo/mi-perfil',
+        title: 'Mi perfil',
+        data: { fondo: 'terraza' },
+        loadComponent: () => import('./features/perfil/mi-perfil.component').then((m) => m.MiPerfilComponent),
       },
       {
         path: 'modulo/visitas',
