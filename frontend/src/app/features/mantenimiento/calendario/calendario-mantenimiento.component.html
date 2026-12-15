@@ -1,0 +1,63 @@
+<app-page-hero title="Calendario de mantenimiento" [subtitle]="subtitulo()" [backLink]="volver()" backLabel="Volver a Mantenimiento" tone="dark" />
+
+<section class="panel agenda" aria-label="Calendario de tareas preventivas">
+  <header class="cabecera">
+    <h2 class="label">Tareas preventivas</h2>
+    <button class="btn" type="button" (click)="actualizar()" [disabled]="cargando()">Actualizar</button>
+  </header>
+  @if (cargando()) {
+    <p class="mensaje" role="status">Consultando las tareas programadas…</p>
+  } @else if (error()) {
+    <div class="mensaje error" role="alert"><p>{{ error() }}</p><button class="btn" type="button" (click)="actualizar()">Reintentar</button></div>
+  } @else {
+    <div class="filtros">
+      <label>Mes <input type="month" min="1000-01" max="9999-12" [value]="mes()" (change)="seleccionarMes($event)" /></label>
+      <label>Estado
+        <select [value]="estado()" (change)="estado.set($any($event.target).value)">
+          <option value="TODOS">Todos los estados</option><option value="PROGRAMADA">Programada</option>
+          <option value="EN_EJECUCION">En ejecución</option><option value="EJECUTADA">Ejecutada</option>
+          <option value="VENCIDA">Vencida</option><option value="CANCELADA">Cancelada</option>
+        </select>
+      </label>
+      <button class="btn" type="button" (click)="cambiarMes(hoy.slice(0, 7)); seleccionar(hoy)">Hoy</button>
+    </div>
+    @if (sinFecha()) {
+      <p class="aviso" role="status">{{ sinFecha() }} tarea(s) sin una fecha programada válida no pueden ubicarse en el calendario.</p>
+    }
+    <div class="contenido">
+      <div>
+        <div class="mes">
+          <button class="btn" type="button" (click)="mover(-1)" [disabled]="mes() === '1000-01'" aria-label="Mes anterior">‹</button>
+          <h3>{{ tituloMes() }}</h3>
+          <button class="btn" type="button" (click)="mover(1)" [disabled]="mes() === '9999-12'" aria-label="Mes siguiente">›</button>
+        </div>
+        <div class="semana" aria-hidden="true"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
+        <div class="dias" role="group" [attr.aria-label]="tituloMes()">
+          @for (fecha of dias(); track $index) {
+            @if (fecha) {
+              <button type="button" class="dia" (click)="seleccionar(fecha)" [class.seleccionado]="dia() === fecha" [class.hoy]="hoy === fecha"
+                [attr.aria-pressed]="dia() === fecha" [attr.aria-current]="hoy === fecha ? 'date' : null"
+                [attr.aria-label]="fechaTexto(fecha) + ': ' + (conteos().get(fecha) || 0) + ' tareas'">
+                <span>{{ numero(fecha) }}</span>
+                @if (conteos().get(fecha); as cantidad) { <small>{{ cantidad }}<span class="texto-tarea"> {{ cantidad === 1 ? 'tarea' : 'tareas' }}</span></small> }
+              </button>
+            } @else { <span class="espacio" aria-hidden="true"></span> }
+          }
+        </div>
+        <p class="resumen" aria-live="polite">{{ delMes().length }} tarea(s) en el mes con los filtros seleccionados.</p>
+      </div>
+      <section class="detalle" aria-labelledby="titulo-dia">
+        <h3 id="titulo-dia">{{ fechaTexto(dia()) }}</h3>
+        @if (!delDia().length) { <p class="vacio">No hay tareas programadas para este día con los filtros seleccionados.</p> }
+        @for (tarea of delDia(); track tarea.id) {
+          <article class="tarea">
+            <span class="estado">{{ tarea.estado }}</span><h4>{{ tarea.titulo }}</h4>
+            <p>{{ tarea.activo }}</p><p class="responsable">{{ tarea.responsable }}</p>
+            <a class="btn" [routerLink]="rutaTarea(tarea.id)">Ver tarea</a>
+          </article>
+        }
+      </section>
+    </div>
+    <p class="nota">Las fechas corresponden a la programación registrada. Consulta el detalle para revisar y atender cada tarea.</p>
+  }
+</section>
