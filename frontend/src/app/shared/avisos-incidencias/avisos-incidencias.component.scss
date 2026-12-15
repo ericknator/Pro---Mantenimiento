@@ -1,0 +1,23 @@
+:host { position: fixed; right: 24px; bottom: 24px; z-index: 60; width: min(370px, calc(100vw - 32px)); pointer-events: none; }
+.avisos { pointer-events: auto; background: #fff; color: var(--c-ink); border: 1px solid #dbe4f0; border-radius: 16px; box-shadow: 0 12px 36px rgb(15 23 42 / 18%); max-height: calc(100dvh - 48px); overflow-y: auto; }
+.solo-lectura { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+header, .titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header { padding: 10px 14px; border-bottom: 1px solid #e2e8f0; }
+h2 { margin: 0; font-size: .8rem; } h3 { margin: 0; font-size: .9rem; }
+.lista { max-height: min(55vh, 540px); overflow-y: auto; overscroll-behavior: contain; }
+.aviso { padding: 12px 16px 16px; border-left: 4px solid #2563eb; }
+.aviso + .aviso { border-top: 1px solid #e2e8f0; }
+.aviso.solucion { border-left-color: #0d9488; }
+p { margin: 7px 0; font-size: .8rem; line-height: 1.4; overflow-wrap: anywhere; }
+.codigo { font-weight: 700; } .responsable { color: #475569; }
+.detalle { display: inline-block; padding: 10px 0 0; border: 0; background: transparent; color: #1d4ed8; font-size: .8rem; font-weight: 600; }
+.fallo-detalle { color: #b91c1c; }
+button { cursor: pointer; font: inherit; }
+.cerrar { flex: 0 0 36px; width: 36px; min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: #475569; font-size: 1.3rem; }
+.cerrar:hover { background: #f1f5f9; }
+.ver-todos { width: 100%; padding: 12px; border: 0; border-top: 1px solid #e2e8f0; background: #eff6ff; color: #1d4ed8; font-size: .8rem; }
+.error { padding: 12px 16px; border-top: 1px solid #e2e8f0; color: #92400e; background: #fffbeb; }
+.error button { border: 1px solid #d6b78f; border-radius: 8px; background: #fff; color: #92400e; padding: 8px 12px; }
+button:focus-visible { outline: 3px solid #0d9488; outline-offset: -3px; }
+button:disabled { cursor: wait; opacity: .6; }
+@media (max-width: 767.98px) { :host { right: 16px; bottom: calc(82px + env(safe-area-inset-bottom)); } .avisos { max-height: calc(100dvh - 112px - env(safe-area-inset-bottom)); } .lista { max-height: 42vh; } }

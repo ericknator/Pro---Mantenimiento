@@ -1,0 +1,23 @@
+<p class="solo-lectura" role="status">{{ anuncio() }}</p>
+@if (avisos().length || error()) {
+  <aside class="avisos" aria-label="Actualizaciones de incidencias">
+    @if (avisos().length) {
+      <header><h2>{{ avisos().length === 1 ? 'Actualización de incidencia' : 'Actualizaciones de incidencias' }}</h2><button type="button" class="cerrar" (click)="cerrarTodos()" aria-label="Cerrar todos los avisos">×</button></header>
+      <div class="lista">
+        @for (aviso of visibles(); track aviso.clave) {
+          <article class="aviso" [class.solucion]="aviso.estado === 'SOLUCIONADA'">
+            <div class="titulo"><h3>{{ titulo(aviso) }}</h3><button type="button" class="cerrar" (click)="cerrar(aviso.clave)" [attr.aria-label]="'Cerrar aviso de ' + aviso.codigo">×</button></div>
+            <p class="codigo">{{ aviso.codigo }}</p><p>{{ detalle(aviso) }}</p>
+            <p class="responsable">Responsable: {{ aviso.responsable || 'No disponible' }}</p>
+            <button type="button" class="detalle" (click)="abrir(aviso)" [disabled]="abriendo() !== null">{{ abriendo() === aviso.clave ? 'Consultando detalle…' : 'Ver incidencia' }}</button>
+            @if (errorDetalle() === aviso.clave) { <p class="fallo-detalle" role="alert">No se pudo abrir el detalle. Intenta nuevamente.</p> }
+          </article>
+        }
+      </div>
+      @if (avisos().length > 3) { <button type="button" class="ver-todos" (click)="mostrarTodos.set(!mostrarTodos())" [attr.aria-expanded]="mostrarTodos()">{{ mostrarTodos() ? 'Mostrar los últimos 3' : 'Ver los ' + avisos().length + ' avisos' }}</button> }
+    }
+    @if (error()) {
+      <div class="error" role="status"><p>{{ error() }}</p>@if (avisos().length) { <p>Los avisos conservan el último estado consultado.</p> }<button type="button" (click)="consultar()" [disabled]="cargando()">Reintentar</button></div>
+    }
+  </aside>
+}
