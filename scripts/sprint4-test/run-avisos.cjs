@@ -23,4 +23,8 @@ try {
   ejecutar([join(frontend, 'node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js'), '-p', config]);
   ejecutar(['--test', '--test-isolation=none', '--test-reporter=tap', join(__dirname, 'avisos.test.cjs')],
     { ...process.env, SPRINT4_AVISOS_QA_OUTDIR: out });
+  if (process.env.SPRINT4_DOM_MODULE) {
+    ejecutar(['--test', '--test-isolation=none', '--test-reporter=tap', join(__dirname, 'avisos-dom.test.cjs')],
+      { ...process.env, SPRINT4_AVISOS_QA_OUTDIR: out });
+  }
 } finally { rmSync(out, { recursive: true, force: true }); }

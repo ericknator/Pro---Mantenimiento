@@ -58,6 +58,37 @@ test('La primera consulta toma referencia sin avisar atenciones o soluciones his
   assert.deepEqual(s.actualizar(leer([incidencia('EN_ATENCION'), incidencia('SOLUCIONADA', 2)])), []);
   assert.deepEqual(s.actualizar(leer([incidencia('EN_ATENCION'), incidencia('SOLUCIONADA', 2)])), []);
 });
+test('Entrar después de la solución permite consultar los estados existentes sin inventar un aviso nuevo', async () => {
+  const { c } = pantalla(async () => leer([incidencia('SOLUCIONADA', 2), incidencia('EN_ATENCION', 3), incidencia('CERRADA', 4)]));
+  await c.consultar();
+  assert.equal(c.consultado(), true); assert.equal(c.panelAbierto(), false); assert.equal(c.estadosActuales().length, 2);
+  assert.deepEqual(c.avisos(), []); assert.equal(c.anuncio(), '');
+  c.alternarPanel(); await esperar();
+  assert.equal(c.panelAbierto(), true); assert.equal(c.verEstados(), true);
+  assert.deepEqual(c.visibles().map(d => d.estado), ['SOLUCIONADA', 'EN_ATENCION']);
+  assert.ok(c.visibles().every(d => d.clave < 0));
+  c.cerrarTodos(); assert.equal(c.panelAbierto(), false); assert.equal(c.estadosActuales().length, 2);
+});
+test('El resumen retira casos cerrados y conserva el último resultado si la consulta falla', async () => {
+  let datos = [incidencia('EN_ATENCION')], falla = false;
+  const { c } = pantalla(async () => { if (falla) throw new Error('sin conexión'); return leer(datos); });
+  await c.consultar(); falla = true; await c.consultar();
+  assert.ok(c.error()); assert.equal(c.estadosActuales().length, 1); assert.equal(c.panelAbierto(), true);
+  falla = false; datos = [incidencia('CERRADA')]; await c.consultar();
+  assert.equal(c.error(), ''); assert.deepEqual(c.estadosActuales(), []);
+});
+test('Un cambio nuevo abre el aviso automáticamente aunque el seguimiento estuviera cerrado', async () => {
+  let datos = [incidencia()]; const { c } = pantalla(async () => leer(datos));
+  await c.consultar(); c.alternarPanel(); await esperar(); c.cerrarTodos();
+  datos = [incidencia('EN_ATENCION')]; await c.consultar();
+  assert.equal(c.panelAbierto(), true); assert.equal(c.verEstados(), false); assert.equal(c.avisos().length, 1);
+  c.cerrarTodos(); await c.consultar(); assert.equal(c.panelAbierto(), false);
+});
+test('Cambiar de cuenta limpia también el resumen de estados y las señales de consulta', async () => {
+  const p = pantalla(async () => leer([incidencia('SOLUCIONADA')])); await p.c.consultar();
+  assert.equal(p.c.estadosActuales().length, 1); p.usuario.set(null); await p.c.consultar();
+  assert.deepEqual(p.c.estadosActuales(), []); assert.equal(p.c.consultado(), false); assert.equal(p.c.panelAbierto(), false);
+});
 test('ASIGNADA a EN_ATENCION avisa una sola vez y no depende de actualizadoEn', () => {
   const s = new SeguimientoAvisosIncidencias(); s.actualizar(leer([incidencia()]));
   assert.equal(s.actualizar(leer([incidencia('EN_ATENCION')])).length, 1);
