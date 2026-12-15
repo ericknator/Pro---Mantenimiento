@@ -1,9 +1,10 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { getAuth } from 'firebase/auth';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 import { IncidenciaAdmin } from '../../models/incidencia-admin.model';
 import { API_BASE_URL } from '../config/api.config';
+import { fechaCivilCosto } from '../../shared/costos/periodos-costos';
 
 // ⚠️ Usar la misma URL base que el resto de servicios (p. ej. activo.service.ts).
 // Con proxy de Angular sería '/promantenimiento/api'.
@@ -74,6 +75,16 @@ export class IncidenciasAdminService {
   readonly incidencias = signal<IncidenciaAdmin[]>([]);
   readonly cargando = signal(false);
   readonly error = signal('');
+
+  async consultarDetalle(id: string): Promise<IncidenciaAdmin> {
+    if (!/^[1-9]\d*$/.test(id)) throw new Error('La incidencia no tiene un identificador válido.');
+    const datos = await firstValueFrom(this.http.get<IncidenciaApi>(`${API_BASE}/incidencia/${encodeURIComponent(id)}`, {
+      headers: await this.cabeceras(),
+    }).pipe(timeout(15000)));
+    if (!datos || String(datos.id) !== id || !datos.estado?.codigo) throw new Error('El detalle recibido no corresponde a la incidencia.');
+    fechaCivilCosto(datos.fechaReporte);
+    return aModelo(datos);
+  }
 
   /** Lista las incidencias desde el servidor (GET /incidencia). */
   async cargar(): Promise<void> {
