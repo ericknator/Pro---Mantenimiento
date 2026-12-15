@@ -31,9 +31,14 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
   readonly error = signal('');
   readonly cargando = signal(false);
   readonly mostrarTodos = signal(false);
+  readonly panelAbierto = signal(false);
+  readonly verEstados = signal(false);
+  readonly consultado = signal(false);
+  readonly estadosActuales = signal<AvisoIncidencia[]>([]);
   readonly abriendo = signal<number | null>(null);
   readonly errorDetalle = signal<number | null>(null);
-  readonly visibles = computed(() => this.mostrarTodos() ? this.avisos() : this.avisos().slice(-3));
+  readonly registros = computed(() => this.verEstados() ? this.estadosActuales() : this.avisos());
+  readonly visibles = computed(() => this.mostrarTodos() ? this.registros() : this.registros().slice(-3));
   readonly anuncio = computed(() => {
     const aviso = this.avisos().at(-1);
     return aviso ? `${this.titulo(aviso)}: ${aviso.codigo}.` : '';
@@ -63,6 +68,10 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
     this.avisos.set([]);
     this.error.set('');
     this.mostrarTodos.set(false);
+    this.panelAbierto.set(false);
+    this.verEstados.set(false);
+    this.consultado.set(false);
+    this.estadosActuales.set([]);
     this.abriendo.set(null);
     this.errorDetalle.set(null);
   }
@@ -77,6 +86,9 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
       const datos = await this.servicio.consultar();
       if (version !== this.version || !this.sesionValida()) return;
       const cambios = this.seguimiento.actualizar(datos);
+      this.estadosActuales.set(datos.filter(dato => ['EN_ATENCION', 'SOLUCIONADA'].includes(dato.estado))
+        .sort((a, b) => a.id - b.id).map(dato => ({ ...dato, clave: -dato.id })));
+      this.consultado.set(true);
       const actuales = new Map(datos.map(dato => [dato.id, dato]));
       const vigentes = new Map(this.avisos().filter(aviso => {
         const actual = actuales.get(aviso.id);
@@ -87,10 +99,14 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
         vigentes.set(cambio.id, { ...cambio, clave: ++this.secuencia });
       }
       this.avisos.set([...vigentes.values()]);
-      if (!this.avisos().some(aviso => aviso.clave === this.errorDetalle())) this.errorDetalle.set(null);
+      if (cambios.length && !this.panelAbierto()) { this.verEstados.set(false); this.panelAbierto.set(true); }
+      if (![...this.avisos(), ...this.estadosActuales()].some(aviso => aviso.clave === this.errorDetalle())) this.errorDetalle.set(null);
       this.error.set('');
     } catch {
-      if (version === this.version && this.sesionValida()) this.error.set('No se pudieron actualizar los avisos de incidencias.');
+      if (version === this.version && this.sesionValida()) {
+        if (!this.error()) { this.verEstados.set(true); this.panelAbierto.set(true); }
+        this.error.set('No se pudieron actualizar las incidencias.');
+      }
     } finally {
       if (version === this.version) { this.esperando = false; this.cargando.set(false); }
     }
@@ -98,8 +114,16 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
   cerrar(clave: number): void {
     this.avisos.update(avisos => avisos.filter(aviso => aviso.clave !== clave));
     if (this.errorDetalle() === clave) this.errorDetalle.set(null);
+    if (!this.avisos().length && !this.verEstados()) this.panelAbierto.set(false);
   }
-  cerrarTodos(): void { this.avisos.set([]); this.mostrarTodos.set(false); this.errorDetalle.set(null); }
+  cerrarTodos(): void { this.avisos.set([]); this.panelAbierto.set(false); this.mostrarTodos.set(false); this.errorDetalle.set(null); }
+  alternarPanel(): void {
+    if (this.panelAbierto()) { this.cerrarTodos(); return; }
+    this.verEstados.set(true);
+    this.mostrarTodos.set(false);
+    this.panelAbierto.set(true);
+    void this.consultar();
+  }
   async abrir(aviso: AvisoIncidencia): Promise<void> {
     if (!this.sesionValida() || this.abriendo() !== null) return;
     const version = this.version;
@@ -111,7 +135,10 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
       this.detalleAdmin.incidencias.update(lista => lista.some(item => item.id === detalle.id)
         ? lista.map(item => item.id === detalle.id ? detalle : item) : [...lista, detalle]);
       await this.router.navigate(['/administrador/incidencias/detalle', aviso.id]);
-      if (version === this.version && this.sesionValida()) this.cerrar(aviso.clave);
+      if (version === this.version && this.sesionValida()) {
+        this.cerrar(aviso.clave);
+        if (this.verEstados()) this.panelAbierto.set(false);
+      }
     } catch {
       if (version === this.version && this.sesionValida()) this.errorDetalle.set(aviso.clave);
     } finally { if (version === this.version) this.abriendo.set(null); }
