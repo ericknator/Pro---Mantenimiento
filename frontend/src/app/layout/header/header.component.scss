@@ -11,6 +11,11 @@
 
 .user { display: flex; align-items: center; gap: 14px; padding: 6px 6px 6px 16px; border-radius: 999px; }
 .bell { display: grid; place-items: center; color: var(--c-ink); }
+.seguimiento { position: relative; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: rgba(15, 148, 136, .08); color: #08756d; cursor: pointer; transition: background .15s, border-color .15s; }
+.seguimiento:hover, .seguimiento--abierto { background: rgba(15, 148, 136, .16); border-color: rgba(15, 148, 136, .24); }
+.seguimiento:focus-visible { outline: 3px solid var(--c-teal); outline-offset: 3px; }
+.seguimiento__cantidad { position: absolute; top: -4px; right: -7px; display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 4px; border: 2px solid #fff; border-radius: 10px; background: #0f766e; color: #fff; font-size: .6rem; font-weight: 700; }
+.seguimiento__cantidad--error { background: #a16207; }
 .user__name { font-size: 0.85rem; font-weight: 500; }
 
 .exit {
@@ -26,5 +31,5 @@
   .bar { padding: 20px 16px 0; }
   .brand__text, .user__name, .exit { display: none; }
   .brand { padding: 12px; }
-  .user { padding: 12px; gap: 0; }
+  .user { padding: 6px 12px; gap: 14px; }
 }

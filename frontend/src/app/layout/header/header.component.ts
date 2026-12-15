@@ -2,6 +2,7 @@ import { Component, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NOTIFICACIONES_ITEM } from '../../core/data/navigation.data';
 import { AuthService } from '../../core/services/auth.service';
+import { SeguimientoIncidenciasUiService } from '../../core/services/seguimiento-incidencias-ui.service';
 
 @Component({
   selector: 'app-header',
@@ -16,6 +17,7 @@ export class HeaderComponent {
   usuario = this.auth.usuario;
   etiqueta = input('');
   notificaciones = NOTIFICACIONES_ITEM;
+  readonly seguimiento = inject(SeguimientoIncidenciasUiService);
 
   salir(): void {
     this.auth.salir();
