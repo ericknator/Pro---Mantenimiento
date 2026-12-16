@@ -1,4 +1,5 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -9,6 +10,7 @@ import {
 } from '../../core/services/alertas-internas.service';
 import { AuthService } from '../../core/services/auth.service';
 import { HistorialActuacionesComponent } from '../../shared/alertas/historial-actuaciones.component';
+import { AvisosAlertasInternasUiService } from '../../core/services/avisos-alertas-internas-ui.service';
 
 @Component({
   selector: 'app-bandeja-alertas',
@@ -21,6 +23,11 @@ export class BandejaAlertasComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly avisos = inject(AvisosAlertasInternasUiService);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly puedeGestionar = computed(() => this.authService.usuario()?.rol === 'seguridad');
+  readonly rutaInicio = computed(() => this.puedeGestionar() ? '/seguridad/inicio' : '/administrador/dashboard');
+  private recargaPendiente = false;
 
   readonly alertas = signal<AlertaInterna[]>([]);
   readonly cargando = signal(false);
@@ -89,14 +96,18 @@ export class BandejaAlertasComponent implements OnInit {
 
   ngOnInit(): void {
     void this.cargarBandeja();
-    this.route.queryParamMap.subscribe((params) => {
+    this.destroyRef.onDestroy(() => { this.recargaPendiente = false; });
+    this.avisos.actualizarBandeja.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.cargando()) this.recargaPendiente = true;
+      else void this.cargarBandeja();
+    });
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const idStr = params.get('id');
       if (idStr) {
         const id = Number(idStr);
         const encontrada = this.alertas().find((a) => a.id === id);
-        if (encontrada) {
-          this.alertaSeleccionada.set(encontrada);
-        }
+        this.alertaSeleccionada.set(encontrada ?? null);
+        this.modoRegistrarAccion.set(false);
       } else {
         this.alertaSeleccionada.set(null);
         this.modoRegistrarAccion.set(false);
@@ -126,6 +137,7 @@ export class BandejaAlertasComponent implements OnInit {
   }
 
   abrirRegistroAccion(): void {
+    if (!this.puedeGestionar()) return;
     this.modoRegistrarAccion.set(true);
     this.tipoAccion.set('Verificación en el lugar');
     this.descripcionAccion.set('');
@@ -172,9 +184,7 @@ export class BandejaAlertasComponent implements OnInit {
       if (idStr) {
         const id = Number(idStr);
         const refrescada = resultado.find((a) => a.id === id);
-        if (refrescada) {
-          this.alertaSeleccionada.set(refrescada);
-        }
+        this.alertaSeleccionada.set(refrescada ?? null);
       }
     } catch (err: unknown) {
       if (err instanceof HttpErrorResponse) {
@@ -190,11 +200,12 @@ export class BandejaAlertasComponent implements OnInit {
       }
     } finally {
       this.cargando.set(false);
+      if (this.recargaPendiente) { this.recargaPendiente = false; void this.cargarBandeja(); }
     }
   }
 
   async avanzarFlujo(alerta: AlertaInterna): Promise<void> {
-    if (this.procesando()) {
+    if (!this.puedeGestionar() || this.procesando()) {
       return;
     }
 

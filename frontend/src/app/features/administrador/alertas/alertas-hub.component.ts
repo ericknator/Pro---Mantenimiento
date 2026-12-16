@@ -12,7 +12,7 @@ import { ADMIN_ALERTAS_ACTIONS } from '../../../core/data/admin-alertas.data';
       tone="dark"
       eyebrow="CONDOMINIO NUEVO ALCÁZAR · ADMINISTRACIÓN"
       title="Alertas"
-      subtitle="5 opciones disponibles en este módulo."
+      [subtitle]="acciones.length + ' opciones disponibles en este módulo.'"
     />
     <app-tile-panel
       class="dock"

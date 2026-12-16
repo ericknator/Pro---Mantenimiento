@@ -1,0 +1,13 @@
+.cabecera-icono { background: #fff3e6; color: #a36216; }
+.resumen-alertas { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 20px; color: #64708a; font-size: .7rem; }
+.resumen-alertas span { padding: 6px 10px; border-radius: 8px; background: #f1f5f9; }
+.resumen-alertas .pendientes { background: #fff3e6; color: #96570d; }
+.sin-recepcion { border-color: #f2d6b2; background: #fffdf9; }
+.estado-icono { color: #97631d; background: #fff3e6; }
+.sin-recepcion .estado { color: #96570d; background: #fff0d9; }
+.identificador { font-family: var(--font-mono); font-size: .66rem; color: #7a8798; }
+.tipo-alerta { margin: 9px 0 7px; font-size: .86rem; overflow-wrap: anywhere; }
+.ubicacion { display: flex; align-items: flex-start; gap: 5px; margin: 0 0 8px; color: #475569; font-size: .73rem; }
+.ubicacion .material-symbols-rounded { font-size: 16px; }
+.descripcion-alerta { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fallo-detalle { padding: 0 20px; }

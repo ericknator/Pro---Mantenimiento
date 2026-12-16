@@ -70,7 +70,7 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
     this.avisos.set([]);
     this.error.set('');
     this.mostrarTodos.set(false);
-    this.panelAbierto.set(false);
+    this.interfaz.cerrar();
     this.verEstados.set(false);
     this.consultado.set(false);
     this.estadosActuales.set([]);
@@ -103,13 +103,13 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
         vigentes.set(cambio.id, { ...cambio, clave: ++this.secuencia });
       }
       this.avisos.set([...vigentes.values()]);
-      if (cambios.length && !this.panelAbierto()) { this.verEstados.set(false); this.panelAbierto.set(true); }
+      if (cambios.length && !this.panelAbierto()) { this.verEstados.set(false); this.interfaz.abrir(true); }
       if (![...this.avisos(), ...this.estadosActuales()].some(aviso => aviso.clave === this.errorDetalle())) this.errorDetalle.set(null);
       this.error.set('');
       this.interfaz.error.set(false);
     } catch {
       if (version === this.version && this.sesionValida()) {
-        if (!this.error()) { this.verEstados.set(true); this.panelAbierto.set(true); }
+        if (!this.error()) { this.verEstados.set(true); this.interfaz.abrir(true); }
         this.error.set('No se pudieron actualizar las incidencias.');
         this.interfaz.error.set(true);
       }
@@ -120,16 +120,16 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
   cerrar(clave: number): void {
     this.avisos.update(avisos => avisos.filter(aviso => aviso.clave !== clave));
     if (this.errorDetalle() === clave) this.errorDetalle.set(null);
-    if (!this.avisos().length && !this.verEstados()) this.panelAbierto.set(false);
+    if (!this.avisos().length && !this.verEstados()) this.interfaz.cerrar();
   }
-  cerrarTodos(): void { this.avisos.set([]); this.panelAbierto.set(false); this.mostrarTodos.set(false); this.errorDetalle.set(null); }
+  cerrarTodos(): void { this.avisos.set([]); this.interfaz.cerrar(); this.mostrarTodos.set(false); this.errorDetalle.set(null); }
   @HostListener('document:keydown.escape')
   cerrarConTeclado(): void { if (this.panelAbierto()) this.cerrarTodos(); }
   alternarPanel(): void {
     if (this.panelAbierto()) { this.cerrarTodos(); return; }
     this.verEstados.set(true);
     this.mostrarTodos.set(false);
-    this.panelAbierto.set(true);
+    this.interfaz.abrir();
     void this.consultar();
   }
   async abrir(aviso: AvisoIncidencia): Promise<void> {
@@ -145,7 +145,7 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
       await this.router.navigate(['/administrador/incidencias/detalle', aviso.id]);
       if (version === this.version && this.sesionValida()) {
         this.cerrar(aviso.clave);
-        if (this.verEstados()) this.panelAbierto.set(false);
+        if (this.verEstados()) this.interfaz.cerrar();
       }
     } catch {
       if (version === this.version && this.sesionValida()) this.errorDetalle.set(aviso.clave);

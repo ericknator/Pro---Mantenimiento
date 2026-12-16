@@ -24,6 +24,12 @@ try {
   ({ AvisosIncidenciasComponent } = load('shared/avisos-incidencias/avisos-incidencias.component'));
   ({ AppComponent } = load('app.component'));
 } finally { Module._load = original; }
+const { AvisosAlertasInternasService } = load('core/services/avisos-alertas-internas.service');
+const { AvisosAlertasInternasComponent } = load('shared/avisos-alertas-internas/avisos-alertas-internas.component');
+const { AvisosAlertasInternasUiService } = load('core/services/avisos-alertas-internas-ui.service');
+const { AlertasInternasService } = load('core/services/alertas-internas.service');
+const { BandejaAlertasComponent } = load('features/alertas-internas/bandeja-alertas.component');
+const { leerAvisosAlertasInternas } = load('shared/alertas/seguimiento-alertas-internas');
 const { HeaderComponent } = load('layout/header/header.component');
 const { SeguimientoIncidenciasUiService } = load('core/services/seguimiento-incidencias-ui.service');
 const { leerEstadosParaAvisos } = load('shared/incidencias/seguimiento-avisos');
@@ -32,9 +38,10 @@ afterEach(() => TestBed.resetTestingModule());
 after(() => ventana.happyDOM.abort());
 const cuenta = { id: '1', rol: 'administrador' };
 const fila = estado => ({ id: 2, codigo: 'INC-2026-0002', estado: { codigo: estado }, responsableActual: { id: 3, nombres: 'Mantenimiento' } });
-async function configurar(componente, consultar, usuario = signal(cuenta)) {
+async function configurar(componente, consultar, usuario = signal(cuenta), internas = async () => []) {
   TestBed.configureTestingModule({ imports: [componente, HeaderComponent], deferBlockBehavior: DeferBlockBehavior.Playthrough,
     providers: [provideExperimentalZonelessChangeDetection(), provideRouter([]),
+      { provide: AvisosAlertasInternasService, useValue: { consultar: internas } },
       { provide: AuthService, useValue: { usuario } }, { provide: AvisosIncidenciasService, useValue: { consultar } },
       { provide: IncidenciasAdminService, useValue: { incidencias: signal([]) } }] });
   await TestBed.compileComponents();
@@ -94,4 +101,32 @@ test('La cabecera reserva el acceso al administrador y refleja el panel y los er
   usuario.set({ id: '2', rol: 'mantenimiento' }); fixture.detectChanges();
   assert.equal(fixture.nativeElement.querySelector('button.seguimiento'), null);
   assert.ok(fixture.nativeElement.querySelector('a.bell'));
+});
+
+const alertaReal = (estado = 'EMITIDA', id = 17) => ({ id, estado: { codigo: estado, nombre: estado }, tipoAlerta: { nombre: 'Filtración' }, ubicacion: 'Pasillo de la torre 1', descripcion: '<script>alert(1)</script>', fechaEmision: '2026-12-15T20:00:00', residente: { nombres: 'Rosa' } });
+test('La raíz y la campana muestran al portero una alerta pendiente del primer ingreso sin marcarla recibida', async () => {
+  const usuario = signal({ id: '4', rol: 'seguridad' }); let consultas = 0;
+  const fixture = await configurar(AppComponent, async () => { throw Error('Portería no consulta incidencias administrativas'); }, usuario,
+    async () => { consultas++; return leerAvisosAlertasInternas([alertaReal()]); });
+  await fixture.whenStable(); fixture.detectChanges();
+  assert.equal(consultas, 1); assert.equal(fixture.nativeElement.querySelector('app-avisos-incidencias'), null);
+  const panel = fixture.nativeElement.querySelector('#avisos-alertas-internas'); assert.ok(panel);
+  assert.ok(panel.textContent.includes('Filtración')); assert.ok(panel.textContent.includes('Pasillo de la torre 1')); assert.ok(panel.textContent.includes('Sin recepción'));
+  assert.equal(panel.querySelector('script'), null); assert.ok(panel.textContent.includes('<script>'));
+  const cabecera = TestBed.createComponent(HeaderComponent); cabecera.detectChanges();
+  const campana = cabecera.nativeElement.querySelector('button.bell--alertas'); assert.ok(campana); assert.equal(campana.querySelector('.alertas__cantidad').textContent.trim(), '1');
+  campana.click(); fixture.detectChanges(); assert.equal(fixture.nativeElement.querySelector('#avisos-alertas-internas'), null);
+  assert.equal(TestBed.inject(AvisosAlertasInternasUiService).pendientes(), 1);
+  usuario.set({ id: '5', rol: 'residente' }); fixture.detectChanges(); await fixture.whenStable();
+  assert.equal(fixture.nativeElement.querySelector('app-avisos-alertas-internas'), null); assert.equal(TestBed.inject(AvisosAlertasInternasUiService).total(), null);
+});
+test('Administración puede leer el detalle de una alerta sin controles de confirmación o atención', async () => {
+  const usuario = signal(cuenta); let consultas = 0;
+  TestBed.configureTestingModule({ imports: [BandejaAlertasComponent], providers: [provideExperimentalZonelessChangeDetection(), provideRouter([]),
+    { provide: AuthService, useValue: { usuario } }, { provide: AlertasInternasService, useValue: { obtenerBandeja: async () => { consultas++; return [alertaReal()]; } } }] });
+  await TestBed.compileComponents(); const fixture = TestBed.createComponent(BandejaAlertasComponent);
+  fixture.detectChanges(); await fixture.whenStable(); fixture.componentInstance.alertaSeleccionada.set(alertaReal()); fixture.detectChanges();
+  assert.ok(fixture.nativeElement.textContent.includes('Portería y seguridad gestionan')); assert.equal(fixture.nativeElement.querySelector('.btn-emitir'), null);
+  TestBed.inject(AvisosAlertasInternasUiService).actualizarBandeja.next(); await fixture.whenStable(); assert.equal(consultas, 2);
+  usuario.set({ id: '4', rol: 'seguridad' }); fixture.detectChanges(); assert.ok(fixture.nativeElement.querySelector('.btn-emitir'));
 });

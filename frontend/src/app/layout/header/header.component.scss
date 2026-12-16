@@ -11,6 +11,11 @@
 
 .user { display: flex; align-items: center; gap: 14px; padding: 6px 6px 6px 16px; border-radius: 999px; }
 .bell { display: grid; place-items: center; color: var(--c-ink); }
+.bell--alertas { position: relative; width: 38px; height: 38px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; cursor: pointer; }
+.bell--alertas:hover, .bell--abierta { border-color: #eed9bc; background: #fff3e6; }
+.bell--alertas:focus-visible { outline: 3px solid var(--c-teal); outline-offset: 3px; }
+.alertas__cantidad { background: #64708a; }
+.alertas__cantidad--pendiente { background: #b45309; }
 .seguimiento { position: relative; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: rgba(15, 148, 136, .08); color: #08756d; cursor: pointer; transition: background .15s, border-color .15s; }
 .seguimiento:hover, .seguimiento--abierto { background: rgba(15, 148, 136, .16); border-color: rgba(15, 148, 136, .24); }
 .seguimiento:focus-visible { outline: 3px solid var(--c-teal); outline-offset: 3px; }

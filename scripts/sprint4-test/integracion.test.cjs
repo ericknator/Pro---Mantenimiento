@@ -181,9 +181,11 @@ test('PMS-312: errores de carga eliminan el resultado anterior y permiten reinte
   await c.cargarDatos(); falla = true; await c.cargarDatos(true); assert.deepEqual(c.ranking(), []); assert.ok(c.error());
   falla = false; await c.cargarDatos(true); assert.equal(c.ranking().length, 1);
 });
+const { AvisosAlertasInternasUiService } = load('core/services/avisos-alertas-internas-ui.service');
+const { PanelAvisosService } = load('core/services/panel-avisos.service');
 test('PMS-317: no anuncia persistencia ni crea una actuación mientras falta el contrato de registro', () => {
   let peticiones = 0;
-  const injector = createEnvironmentInjector([
+  const injector = createEnvironmentInjector([PanelAvisosService, AvisosAlertasInternasUiService,
     { provide: AlertasInternasService, useValue: { actualizarEstado: () => { peticiones++; } } },
     { provide: AuthService, useValue: { usuario: () => ({ nombre: 'Usuario controlado' }) } },
     { provide: ActivatedRoute, useValue: {} }, { provide: Router, useValue: {} },

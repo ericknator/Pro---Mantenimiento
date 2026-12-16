@@ -6,3 +6,10 @@
     }
   }
 }
+@defer (when usuario()?.rol === 'administrador' || usuario()?.rol === 'seguridad') {
+  @if (usuario(); as cuenta) {
+    @if (cuenta.rol === 'administrador' || cuenta.rol === 'seguridad') {
+      <app-avisos-alertas-internas [perfilId]="cuenta.id" [perfilRol]="cuenta.rol" />
+    }
+  }
+}
