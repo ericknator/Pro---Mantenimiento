@@ -12,17 +12,19 @@ const { of, throwError, Subject } = qa('rxjs');
 const load = p => qa('./compiled/app/' + p + '.js');
 const Module = require('node:module'), original = Module._load;
 const firebase = { currentUser: { getIdToken: async () => 'token-controlado' } };
-let AuthService, AvisosIncidenciasService, AvisosIncidenciasComponent, AppComponent, IncidenciasAdminService;
+let AuthService, AvisosIncidenciasService, AvisosIncidenciasComponent, AppComponent, IncidenciasAdminService, AvisosAlertasInternasService;
 try {
   Module._load = function (name, ...args) { return name === './firebase.config' ? { auth: firebase } : original.call(this, name, ...args); };
   ({ AuthService } = load('core/services/auth.service'));
   ({ AvisosIncidenciasService } = load('core/services/avisos-incidencias.service'));
+  ({ AvisosAlertasInternasService } = load('core/services/avisos-alertas-internas.service'));
   ({ IncidenciasAdminService } = load('core/services/incidencias-admin.service'));
   ({ AvisosIncidenciasComponent } = load('shared/avisos-incidencias/avisos-incidencias.component'));
   ({ AppComponent } = load('app.component'));
 } finally { Module._load = original; }
 const { leerEstadosParaAvisos, SeguimientoAvisosIncidencias } = load('shared/incidencias/seguimiento-avisos');
 const { API_BASE_URL } = load('core/config/api.config');
+const { PanelAvisosService } = load('core/services/panel-avisos.service');
 const { SeguimientoIncidenciasUiService } = load('core/services/seguimiento-incidencias-ui.service');
 const cerrar = [];
 afterEach(() => { cerrar.splice(0).forEach(fn => fn()); firebase.currentUser = { getIdToken: async () => 'token-controlado' }; });
@@ -44,7 +46,7 @@ function pantalla(consultar = async () => [], cuenta = perfil(), opciones = {}) 
   const documento = { visibilityState: 'visible', addEventListener: (tipo, cb) => listeners.add(cb), removeEventListener: (tipo, cb) => listeners.delete(cb) };
   const navegaciones = [], cache = signal(opciones.cache ?? []);
   const consultarDetalle = opciones.detalle ?? (async id => ({ id, estadoCodigo: 'EN_ATENCION' }));
-  const injector = createEnvironmentInjector([SeguimientoIncidenciasUiService, { provide: AuthService, useValue: { usuario } },
+  const injector = createEnvironmentInjector([PanelAvisosService, SeguimientoIncidenciasUiService, { provide: AuthService, useValue: { usuario } },
     { provide: AvisosIncidenciasService, useValue: { consultar } }, { provide: DOCUMENT, useValue: documento },
     { provide: IncidenciasAdminService, useValue: { incidencias: cache, consultarDetalle } },
     { provide: Router, useValue: { navigate: async ruta => { navegaciones.push(ruta); return opciones.navegacion ?? true; } } }]);
@@ -230,4 +232,118 @@ test('La lectura del detalle exige el mismo ID y una fecha de reporte real antes
   respuesta = { ...respuesta, id: 2 }; await assert.rejects(s.consultarDetalle('1'));
   respuesta = { ...respuesta, id: 1, fechaReporte: null }; await assert.rejects(s.consultarDetalle('1'));
   await assert.rejects(s.consultarDetalle('../otro'));
+});
+
+const { AvisosAlertasInternasUiService } = load('core/services/avisos-alertas-internas-ui.service');
+const { AvisosAlertasInternasComponent } = load('shared/avisos-alertas-internas/avisos-alertas-internas.component');
+const { leerAvisosAlertasInternas, SeguimientoAlertasInternas } = load('shared/alertas/seguimiento-alertas-internas');
+const alerta = (estado = 'EMITIDA', id = 1) => ({ id, estado: { codigo: estado }, tipoAlerta: { nombre: 'Filtración' }, ubicacion: 'Torre 1', descripcion: 'Revisar tubería', residente: { nombres: 'Rosa' } });
+const leerAlertas = datos => leerAvisosAlertasInternas(datos);
+function pantallaInterna(consultar = async () => [], cuenta = perfil('1', 'seguridad'), navegar = async () => true) {
+  const usuario = signal(cuenta), listeners = new Set(), navegaciones = [];
+  const documento = { visibilityState: 'visible', addEventListener: (_, cb) => listeners.add(cb), removeEventListener: (_, cb) => listeners.delete(cb) };
+  const injector = createEnvironmentInjector([PanelAvisosService, AvisosAlertasInternasUiService, SeguimientoIncidenciasUiService,
+    { provide: AuthService, useValue: { usuario } }, { provide: AvisosAlertasInternasService, useValue: { consultar } },
+    { provide: DOCUMENT, useValue: documento }, { provide: Router, useValue: { url: '/otra', navigate: async (...args) => { navegaciones.push(args); return navegar(); } } }]);
+  const c = runInInjectionContext(injector, () => new AvisosAlertasInternasComponent());
+  c.perfilId = cuenta?.id ?? '1'; c.perfilRol = cuenta?.rol ?? 'seguridad';
+  const ui = injector.get(AvisosAlertasInternasUiService), tecnico = injector.get(SeguimientoIncidenciasUiService);
+  cerrar.push(() => { c.ngOnDestroy(); injector.destroy(); });
+  return { c, usuario, documento, listeners, ui, tecnico, navegaciones };
+}
+test('Alertas internas: solo las EMITIDAS no observadas avisan, incluidas las pendientes del primer ingreso', () => {
+  const s = new SeguimientoAlertasInternas();
+  assert.equal(s.actualizar(leerAlertas([alerta(), alerta('RECIBIDA', 2), alerta('ATENDIDA', 3)])).length, 1);
+  assert.equal(s.actualizar(leerAlertas([alerta()])).length, 0);
+  s.actualizar([]); assert.equal(s.actualizar(leerAlertas([alerta()])).length, 0);
+  assert.equal(s.actualizar(leerAlertas([alerta('EMITIDA', 4)])).length, 1);
+});
+test('Alertas internas: respuestas mal formadas no se convierten en una bandeja vacía', () => {
+  for (const datos of [null, {}, [alerta(), alerta()], [alerta('OTRA')], [{ ...alerta(), ubicacion: '' }], [{ ...alerta(), descripcion: {} }]]) assert.throws(() => leerAlertas(datos));
+  assert.equal(leerAlertas([{ ...alerta(), residente: null, descripcion: null }])[0].residente, '');
+});
+test('Alertas internas: portería y administrador consultan GET con Bearer; los demás roles no consultan', async () => {
+  for (const rol of ['seguridad', 'administrador', 'residente', 'mantenimiento']) {
+    const llamadas = [];
+    const injector = createEnvironmentInjector([{ provide: AuthService, useValue: { usuario: signal(perfil('1', rol)) } },
+      { provide: HttpClient, useValue: { get: (url, opts) => { llamadas.push({ url, opts }); return of([alerta()]); } } }]);
+    cerrar.push(() => injector.destroy());
+    const s = runInInjectionContext(injector, () => new AvisosAlertasInternasService());
+    if (['seguridad', 'administrador'].includes(rol)) {
+      assert.equal((await s.consultar()).length, 1); assert.equal(llamadas[0].url, API_BASE_URL + '/alerta-interna/bandeja');
+      assert.equal(llamadas[0].opts.headers.get('Authorization'), 'Bearer token-controlado');
+    } else { await assert.rejects(s.consultar()); assert.equal(llamadas.length, 0); }
+  }
+});
+test('Alertas internas: un token tardío de otra sesión no dispara el GET y un GET bloqueado tiene timeout', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const token = diferido(), usuario = signal(perfil('1', 'seguridad')); let llamadas = 0;
+  firebase.currentUser = { uid: 'antes', getIdToken: () => token.promise };
+  const injector = createEnvironmentInjector([{ provide: AuthService, useValue: { usuario } },
+    { provide: HttpClient, useValue: { get: () => { llamadas++; return new Subject(); } } }]); cerrar.push(() => injector.destroy());
+  const s = runInInjectionContext(injector, () => new AvisosAlertasInternasService());
+  const tardio = assert.rejects(s.consultar()); usuario.set(perfil('2', 'seguridad')); token.resolve('anterior'); await tardio; assert.equal(llamadas, 0);
+  firebase.currentUser = { uid: 'actual', getIdToken: async () => 'token-controlado' };
+  const pendiente = assert.rejects(s.consultar(), e => e.name === 'TimeoutError'); await esperar(); t.mock.timers.tick(15000); await pendiente;
+});
+test('Alertas internas: cerrar el popup no confirma recepción ni repite el aviso; una nueva alerta vuelve a abrirlo', async () => {
+  let datos = [alerta(), alerta('ATENDIDA', 2)]; const p = pantallaInterna(async () => leerAlertas(datos));
+  await p.c.consultar(); assert.equal(p.ui.abierto(), true); assert.equal(p.ui.total(), 1); assert.equal(p.ui.pendientes(), 1);
+  p.c.cerrar(); await p.c.consultar(); assert.equal(p.ui.abierto(), false); assert.equal(p.ui.pendientes(), 1);
+  datos = [alerta('RECIBIDA'), alerta('EMITIDA', 3)]; await p.c.consultar(); assert.equal(p.ui.abierto(), true); assert.equal(p.ui.total(), 2); assert.equal(p.ui.pendientes(), 1);
+  datos = [alerta('ATENDIDA'), alerta('ATENDIDA', 3)]; await p.c.consultar(); assert.equal(p.ui.total(), 0); assert.deepEqual(p.c.alertas(), []);
+});
+test('Alertas internas: sondeo de 20 segundos, pausa oculta, reconsulta al volver y limpieza al salir', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] }); let llamadas = 0;
+  const p = pantallaInterna(async () => { llamadas++; return leerAlertas([alerta()]); }); p.c.ngOnChanges(); await esperar();
+  assert.equal(llamadas, 1); t.mock.timers.tick(20000); await esperar(); assert.equal(llamadas, 2);
+  p.documento.visibilityState = 'hidden'; t.mock.timers.tick(40000); await esperar(); assert.equal(llamadas, 2);
+  p.documento.visibilityState = 'visible'; for (const f of p.listeners) f(); await esperar(); assert.equal(llamadas, 3);
+  p.c.ngOnDestroy(); t.mock.timers.tick(20000); await esperar(); assert.equal(llamadas, 3); assert.equal(p.listeners.size, 0);
+});
+test('Alertas internas: evita solapamiento y descarta respuestas de una cuenta anterior', async () => {
+  const d = diferido(); let llamadas = 0;
+  const p = pantallaInterna(() => { llamadas++; return d.promise; }); const carga = p.c.consultar(); await p.c.consultar(); assert.equal(llamadas, 1);
+  p.usuario.set(null); p.c.ngOnDestroy(); d.resolve(leerAlertas([alerta()])); await carga;
+  assert.equal(p.ui.total(), null); assert.deepEqual(p.c.alertas(), []); assert.equal(p.ui.abierto(), false);
+});
+test('Alertas internas: el error conserva datos y recuperar la consulta detecta pendientes sin fingir una lista vacía', async () => {
+  let datos = [alerta('RECIBIDA')], falla = false;
+  const p = pantallaInterna(async () => { if (falla) throw Error(); return leerAlertas(datos); });
+  await p.c.consultar(); falla = true; await p.c.consultar(); assert.equal(p.ui.error(), true); assert.equal(p.c.alertas().length, 1);
+  falla = false; datos = [alerta('EMITIDA', 2)]; await p.c.consultar(); assert.equal(p.ui.error(), false); assert.equal(p.ui.abierto(), true);
+});
+test('Los paneles no se superponen: una alerta pendiente tiene prioridad sobre avisos técnicos automáticos', async () => {
+  const p = pantallaInterna(async () => leerAlertas([alerta()]));
+  p.tecnico.abrir(); assert.equal(p.tecnico.abierto(), true); await p.c.consultar(); assert.equal(p.tecnico.abierto(), false); assert.equal(p.ui.abierto(), true);
+  p.tecnico.abrir(true); assert.equal(p.ui.abierto(), true); p.tecnico.alternar(); assert.equal(p.ui.abierto(), false); assert.equal(p.tecnico.abierto(), true);
+});
+test('Ver alerta abre la bandeja del rol y solicita refrescar aun si la pantalla ya estaba abierta', async () => {
+  for (const rol of ['seguridad', 'administrador']) {
+    const p = pantallaInterna(async () => leerAlertas([alerta()]), perfil('1', rol)); let refrescos = 0;
+    const s = p.ui.actualizarBandeja.subscribe(() => refrescos++); cerrar.push(() => s.unsubscribe());
+    await p.c.consultar(); await p.c.abrir(p.c.alertas()[0]);
+    assert.deepEqual(p.navegaciones[0], [[rol === 'seguridad' ? '/seguridad/alertas' : '/administrador/alertas/internas'], { queryParams: { id: 1 } }]);
+    assert.equal(refrescos, 1); assert.equal(p.ui.abierto(), false);
+  }
+  const p = pantallaInterna(async () => leerAlertas([alerta()]), perfil('1', 'seguridad'), async () => false);
+  await p.c.consultar(); await p.c.abrir(p.c.alertas()[0]); assert.equal(p.c.errorDetalle(), true); assert.equal(p.ui.abierto(), true);
+});
+test('La bandeja retira el detalle anterior al abrir otro ID y recupera un refresco solicitado durante una carga', async () => {
+  const { BandejaAlertasComponent } = load('features/alertas-internas/bandeja-alertas.component');
+  const { AlertasInternasService } = load('core/services/alertas-internas.service');
+  const { ActivatedRoute } = qa('@angular/router'); const { BehaviorSubject } = qa('rxjs');
+  const d = diferido(); let id = 1, consultas = 0, escrituras = 0;
+  const mapa = () => ({ get: () => String(id) }), parametros = new BehaviorSubject(mapa());
+  const injector = createEnvironmentInjector([PanelAvisosService, AvisosAlertasInternasUiService,
+    { provide: AuthService, useValue: { usuario: signal(perfil('1', 'administrador')) } },
+    { provide: AlertasInternasService, useValue: { obtenerBandeja: async () => ++consultas === 1 ? d.promise : [alerta('EMITIDA', 2)], confirmarRecepcion: () => escrituras++ } },
+    { provide: ActivatedRoute, useValue: { queryParamMap: parametros.asObservable(), snapshot: { queryParamMap: { get: () => String(id) } } } },
+    { provide: Router, useValue: {} }]); cerrar.push(() => { if (!injector.destroyed) injector.destroy(); });
+  const c = runInInjectionContext(injector, () => new BandejaAlertasComponent()); c.ngOnInit(); c.alertaSeleccionada.set(alerta());
+  id = 2; parametros.next(mapa()); assert.equal(c.alertaSeleccionada(), null);
+  const ui = injector.get(AvisosAlertasInternasUiService); ui.actualizarBandeja.next();
+  d.resolve([alerta()]); await esperar(); assert.equal(consultas, 2); assert.equal(c.alertaSeleccionada().id, 2);
+  await c.avanzarFlujo(c.alertaSeleccionada()); assert.equal(escrituras, 0);
+  injector.destroy(); ui.actualizarBandeja.next(); assert.equal(consultas, 2);
 });

@@ -37,7 +37,7 @@ const adminPendientes: Route[] = [
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', menu: 'rail', volver: '/administrador/mantenimiento', volverTexto: 'Volver a Mantenimiento' },
   })),
-  ...ADMIN_ALERTAS_ACTIONS.filter((i) => i.route !== '/administrador/alertas/activas').map((i) => ({
+  ...ADMIN_ALERTAS_ACTIONS.filter((i) => !['/administrador/alertas/activas', '/administrador/alertas/internas'].includes(i.route)).map((i) => ({
     path: i.route.replace('/administrador/', ''),
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', volver: '/administrador/alertas', volverTexto: 'Volver a Alertas' },
@@ -177,6 +177,12 @@ export const routes: Routes = [
         data: { fondo: 'edificio' },
         loadComponent: () =>
           import('./features/administrador/alertas/activas/alertas-activas.component').then((m) => m.AlertasActivasComponent),
+      },
+      {
+        path: 'alertas/internas',
+        title: 'Alertas internas del edificio',
+        data: { fondo: 'terraza', menu: 'rail' },
+        loadComponent: () => import('./features/alertas-internas/bandeja-alertas.component').then((m) => m.BandejaAlertasComponent),
       },
 
       // PMS-276: Gestión de usuarios

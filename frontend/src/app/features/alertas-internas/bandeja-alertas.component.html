@@ -3,14 +3,14 @@
   @if (!alertaSeleccionada()) {
 
     <header class="page-top">
-      <a routerLink="/seguridad/inicio" class="link-volver">
+      <a [routerLink]="rutaInicio()" class="link-volver">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="m15 18-6-6 6-6"/>
         </svg>
         <span>VOLVER AL INICIO</span>
       </a>
       <h1>Bandeja de alertas</h1>
-      <p>Portería · {{ emitidasCount() }} {{ emitidasCount() === 1 ? 'alerta nueva por atender' : 'alertas nuevas por atender' }}.</p>
+      <p>{{ puedeGestionar() ? 'Portería' : 'Administración' }} · {{ emitidasCount() }} {{ emitidasCount() === 1 ? 'alerta nueva por atender' : 'alertas nuevas por atender' }}.</p>
     </header>
 
     <section class="card-bandeja">
@@ -146,7 +146,7 @@
 
       <section class="card-box card-box--form">
         <div class="card-head-row">
-          <span class="card-eyebrow">ACUSE DE RECEPCIÓN</span>
+          <span class="card-eyebrow">{{ puedeGestionar() ? 'ACUSE DE RECEPCIÓN' : 'SEGUIMIENTO DE LA ALERTA' }}</span>
           <span
             class="badge"
             [class.badge--emitida]="codigoEstado(alertaSeleccionada()!) === 'EMITIDA'"
@@ -158,13 +158,19 @@
           </span>
         </div>
 
+        @if (!puedeGestionar()) {
+          <div class="info-banner-blue"><div><strong>{{ nombreEstado(alertaSeleccionada()!) }}</strong><p>Portería y seguridad gestionan la recepción y atención de esta alerta.</p></div></div>
+        }
+        @if (error()) {
+          <div class="alerta-error" role="alert"><p>{{ error() }}</p><button type="button" (click)="cargarBandeja()" [disabled]="cargando()">Reintentar consulta</button></div>
+        }
         @if (errorAccion()) {
           <div class="alerta-error">
             <p>{{ errorAccion() }}</p>
           </div>
         }
 
-        @if (codigoEstado(alertaSeleccionada()!) === 'EMITIDA') {
+        @if (puedeGestionar() && codigoEstado(alertaSeleccionada()!) === 'EMITIDA') {
           <div class="info-banner-blue">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"/>
@@ -172,7 +178,7 @@
               <line x1="12" y1="8" x2="12.01" y2="8"/>
             </svg>
             <div>
-              <strong>Nueva alerta de Residente Prueba (Dpto. 302)</strong>
+              <strong>Alerta interna #{{ alertaSeleccionada()!.id }}</strong>
               <p>Confirma que la recibiste para que el residente sepa que portería ya está al tanto.</p>
             </div>
           </div>
@@ -191,7 +197,7 @@
           </button>
         }
 
-        @if (codigoEstado(alertaSeleccionada()!) === 'RECIBIDA') {
+        @if (puedeGestionar() && codigoEstado(alertaSeleccionada()!) === 'RECIBIDA') {
           <div class="banner-success">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"/>
@@ -200,7 +206,7 @@
             <div>
               <strong>Recepción confirmada</strong>
               <p>
-                Registrada por Portería Seguridad
+                Registrada por {{ alertaSeleccionada()!.recibidoPor?.nombres || 'personal autorizado' }} {{ alertaSeleccionada()!.recibidoPor?.apellidos || '' }}
                 @if (alertaSeleccionada()!.fechaRecepcion) {
                   el {{ alertaSeleccionada()!.fechaRecepcion | date:'dd MMM yyyy, HH:mm' }}.
                 }
@@ -223,7 +229,7 @@
           </button>
         }
 
-        @if (codigoEstado(alertaSeleccionada()!) === 'EN_ATENCION') {
+        @if (puedeGestionar() && codigoEstado(alertaSeleccionada()!) === 'EN_ATENCION') {
           <div class="info-banner-blue">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"/>

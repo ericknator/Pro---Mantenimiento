@@ -1,0 +1,30 @@
+<p class="solo-lectura" role="status">{{ anuncio() }}</p>
+@if (interfaz.abierto()) {
+  <aside id="avisos-alertas-internas" class="avisos" aria-labelledby="alertas-internas-titulo">
+    <header><span class="cabecera-icono material-symbols-rounded" aria-hidden="true">notifications_active</span><div class="cabecera-texto"><span class="etiqueta">CONDOMINIO</span><h2 id="alertas-internas-titulo">Alertas internas</h2></div><button type="button" class="cerrar" (click)="cerrar()" aria-label="Cerrar alertas internas"><span class="material-symbols-rounded" aria-hidden="true">close</span></button></header>
+    <div class="resumen-alertas"><span>{{ interfaz.total() ?? '…' }} activas</span><span class="pendientes">{{ consultado() ? interfaz.pendientes() : '…' }} sin recepción</span></div>
+    <p class="explicacion">{{ perfilRol === 'seguridad' ? 'Consulta la alerta y confirma su recepción en la bandeja.' : 'Alertas reportadas por residentes para atención de portería.' }}</p>
+    @if (alertas().length) {
+      <div class="lista">
+        @for (alerta of visibles(); track alerta.id) {
+          <article class="aviso" [class.sin-recepcion]="alerta.estado === 'EMITIDA'">
+            <span class="estado-icono material-symbols-rounded" aria-hidden="true">warning</span>
+            <div class="aviso-contenido"><div class="titulo"><span class="estado">{{ nombreEstado(alerta) }}</span><span class="identificador">#{{ alerta.id }}</span></div><h3 class="tipo-alerta">{{ alerta.tipo }}</h3><p class="ubicacion"><span class="material-symbols-rounded" aria-hidden="true">location_on</span>{{ alerta.ubicacion }}</p>
+              @if (alerta.descripcion) { <p class="descripcion descripcion-alerta">{{ alerta.descripcion }}</p> }
+              @if (alerta.residente) { <p class="responsable"><span class="material-symbols-rounded" aria-hidden="true">person_outline</span>{{ alerta.residente }}</p> }
+              <button type="button" class="detalle" (click)="abrir(alerta)" [disabled]="abriendo() !== null">{{ abriendo() === alerta.id ? 'Abriendo…' : 'Ver alerta' }}<span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></button>
+            </div>
+          </article>
+        }
+      </div>
+      @if (alertas().length > 3) { <button type="button" class="ver-todos" (click)="mostrarTodas.set(!mostrarTodas())" [attr.aria-expanded]="mostrarTodas()">{{ mostrarTodas() ? 'Mostrar menos' : 'Ver las ' + alertas().length + ' alertas' }}</button> }
+    } @else if (cargando() && !consultado()) {
+      <div class="vacio" role="status"><p>Consultando alertas…</p></div>
+    } @else if (consultado()) {
+      <div class="vacio"><span class="material-symbols-rounded" aria-hidden="true">notifications_none</span><h3>Sin alertas activas</h3><p>Las nuevas alertas del edificio aparecerán aquí.</p></div>
+    }
+    @if (error()) { <div class="error" role="status"><span class="material-symbols-rounded" aria-hidden="true">wifi_off</span><div><p>{{ error() }}</p>@if (consultado()) { <p>Se conserva la última consulta disponible.</p> }<button type="button" (click)="consultar()" [disabled]="cargando()">Reintentar</button></div></div> }
+    @if (errorDetalle()) { <p class="fallo-detalle">No se pudo abrir la alerta. Intenta nuevamente.</p> }
+    <footer><span class="sincronizacion"><i [class.pausado]="error()"></i>{{ error() ? 'Actualización pendiente' : cargando() ? 'Actualizando…' : 'Actualización cada 20 s' }}</span><button type="button" class="actualizar" (click)="consultar()" [disabled]="cargando()" aria-label="Actualizar alertas internas"><span class="material-symbols-rounded" aria-hidden="true">refresh</span></button></footer>
+  </aside>
+}

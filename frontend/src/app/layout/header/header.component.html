@@ -11,9 +11,14 @@
         @if (seguimiento.error() || seguimiento.total()) { <span class="seguimiento__cantidad" [class.seguimiento__cantidad--error]="seguimiento.error()" aria-hidden="true">{{ seguimiento.error() ? '!' : seguimiento.total()! > 99 ? '99+' : seguimiento.total() }}</span> }
       </button>
     }
-    <a class="bell" [routerLink]="notificaciones.route" aria-label="Notificaciones">
-      <span class="material-symbols-rounded">notifications</span>
-    </a>
+    @if (usuario()?.rol === 'administrador' || usuario()?.rol === 'seguridad') {
+      <button type="button" class="bell bell--alertas" [class.bell--abierta]="alertasInternas.abierto()" (click)="alertasInternas.alternar()" [attr.aria-expanded]="alertasInternas.abierto()" aria-controls="avisos-alertas-internas" [attr.aria-label]="'Alertas internas: ' + (alertasInternas.error() ? 'no se pudo actualizar' : alertasInternas.total() === null ? 'consultando' : alertasInternas.total() + ' activas, ' + alertasInternas.pendientes() + ' sin recepción')" title="Alertas internas">
+        <span class="material-symbols-rounded" aria-hidden="true">notifications</span>
+        @if (alertasInternas.error() || alertasInternas.total()) { <span class="seguimiento__cantidad alertas__cantidad" [class.alertas__cantidad--pendiente]="alertasInternas.pendientes() > 0" aria-hidden="true">{{ alertasInternas.error() ? '!' : alertasInternas.total()! > 99 ? '99+' : alertasInternas.total() }}</span> }
+      </button>
+    } @else {
+      <a class="bell" [routerLink]="notificaciones.route" aria-label="Notificaciones"><span class="material-symbols-rounded">notifications</span></a>
+    }
     @if (usuario(); as u) {
       <span class="user__name">{{ u.nombre }}@if (etiqueta() || u.unidad) { · {{ etiqueta() || u.unidad }} }</span>
     }
