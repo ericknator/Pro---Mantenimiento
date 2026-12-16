@@ -2,10 +2,13 @@
 
 **Plataforma web para la gestión de incidencias, mantenimiento y alertas internas en condominios**
 
-**Proyecto Tecnológico · ISIL · 2026-II**  
+**Proyecto Tecnológico · ISIL · 2026-II**
 **Caso piloto:** Condominio Nuevo Alcázar — Rímac, Lima, Perú.
 
-> **Estado del proyecto:** en desarrollo (Sprint 3). Las funcionalidades integradas y las pruebas locales no equivalen al cierre de la Definition of Done ni a la validación final del MVP.
+> **Estado al 15/12/2026:** Sprint 4, con frontend y API desplegados en Railway. Los resultados funcionales disponibles y los límites de aceptación se relacionan en la documentación de cierre; la integración no equivale a aceptación global del MVP.
+
+**Aplicación:** https://adorable-eagerness-production-ce0a27b3.up.railway.app
+**API:** https://pro-mantenimiento-production.up.railway.app/promantenimiento/api
 
 ---
 
@@ -35,7 +38,7 @@ El proyecto aborda las limitaciones de gestionar incidencias y mantenimientos me
 | Gestión | Jira |
 | Versionamiento | Git y GitHub |
 
-Las versiones de Angular, Java y Spring Boot corresponden a los manifiestos del repositorio consultados en noviembre de 2026.
+Las versiones de Angular, Java y Spring Boot corresponden a los manifiestos del repositorio. El backend usa 8086 como puerto local por defecto y `/promantenimiento` como contexto; Railway suministra su puerto mediante `PORT`.
 
 ## 4. Arquitectura general
 
@@ -72,17 +75,18 @@ En la rama principal se encuentran integradas estas rutas:
 
 | Rol | Acción | Ruta |
 | --- | --- | --- |
-| Residente | Registrar alerta interna | **/modulo/alertas** |
+| Residente | Registrar alerta interna | **/modulo/alertas/generar** |
 | Residente | Consultar sus alertas | **/modulo/mis-alertas** |
-| Portería / seguridad | Consultar bandeja | **/seguridad/alertas** |
+| Portería / seguridad | Consultar y gestionar bandeja | **/seguridad/alertas** |
+| Administrador | Consultar alertas internas | **/administrador/alertas/internas** |
 
 El historial del residente consulta las alertas asociadas a su cuenta autenticada. Se han realizado pruebas locales de lectura y restricciones de acceso para estos recorridos.
 
-Están integrados el acuse de recepción, las transiciones de estado y el rediseño de la bandeja de portería y del seguimiento del residente. Queda pendiente validar el recorrido completo en el entorno que se demostrará; la integración del código no acredita por sí sola la aceptación de las historias.
+Están integrados el acuse de recepción, las transiciones de estado y el rediseño de la bandeja de portería y del seguimiento del residente. La campana de administración y portería consulta alertas activas y avisa de pendientes de recepción; cerrar el popup no confirma recepción. El commit `ae9b01b` publica GET de historial. El registro independiente de acciones y su integración/QA siguen pendientes; consultar historial o cambiar de estado no los sustituye.
 
 ### Gestión de residentes
 
-La ruta **/administrador/residentes** permite registrar propietarios e inquilinos y asociarlos a una unidad. La API está restringida al rol administrador. Sigue pendiente validar desde el navegador el inicio de sesión del residente recién creado y el reconocimiento de su unidad.
+La ruta **/administrador/residentes** permite registrar propietarios e inquilinos y asociarlos a una unidad. La API está restringida al rol administrador. El Avance 04 aprobado conserva la confirmación del PO sobre ingreso y reporte con una cuenta nueva; las verificaciones posteriores deben citar su versión y evidencia específicas.
 
 ### Historial de activos
 
@@ -192,11 +196,19 @@ Una funcionalidad se considera terminada solo al comprobar sus criterios de acep
 
 ## 10. Estado y alcance de las evidencias
 
-**Estado documentado: Sprint 3 en desarrollo.**
+**Estado documentado: Sprint 4, entorno externo disponible.** Las URLs se verificaron con HTTP de solo lectura; los estados Railway están asociados a commits. QA de indicadores y visitas tiene resultados consignados en Jira. Costos distingue la consulta validada de la persistencia adicional pendiente; acciones de alertas conserva su integración pendiente. No se presenta una aceptación global sin sus resultados y participantes.
 
-Existen avances de frontend y backend integrados en **main**. Entre las comprobaciones locales documentadas figuran compilaciones Angular, consultas de alertas de residentes y restricciones de acceso según el rol.
+Documentación para el cierre y la transferencia:
 
-**Aún requieren confirmación para el cierre:** pruebas integrales del MVP, estado de despliegue verificable, funcionalidad real de acuse de alertas y cumplimiento final de las historias y de la Definition of Done. No se presenta el producto como desplegado en producción.
+- [Índice y criterios de cierre](docs/sprint4/CIERRE-DOCUMENTAL-SP4.md).
+- [Manual de operación de Railway, configuración y recuperación](docs/sprint4/MANUAL-OPERACION-RAILWAY.md).
+- [Matriz de aceptación, CA, fuentes y resultados](docs/sprint4/MATRIZ-ACEPTACION-SP4.md).
+- [Procedimiento de consulta de costos](docs/sprint4/PMS-314-CONSULTA-COSTOS.md).
+- [Coordinaciones y métricas del corte](docs/sprint4/CONSOLIDACION-SCRUM-SP4.md).
+- [Guion de los dos videos del Entregable 5](docs/sprint4/GUION-VIDEOS-ENTREGABLE5.md).
+- [Contenidos para integrar al informe final](docs/sprint4/COMPLEMENTO-INFORME-ENTREGABLE5.md).
+
+La guía específica del Entregable 5 establece dos videos independientes: pitch de hasta 30 segundos y storytelling/demostración del MVP desplegado de hasta 15 minutos, con todos los integrantes ejecutando acciones. La preparación del guion no acredita grabación, ensayo medido o Review realizada.
 
 ## 11. Contexto académico
 
