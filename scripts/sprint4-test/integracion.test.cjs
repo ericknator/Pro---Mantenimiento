@@ -183,6 +183,70 @@ test('PMS-312: errores de carga eliminan el resultado anterior y permiten reinte
 });
 const { AvisosAlertasInternasUiService } = load('core/services/avisos-alertas-internas-ui.service');
 const { PanelAvisosService } = load('core/services/panel-avisos.service');
+test('PMS-317: consulta el historial de la alerta seleccionada por GET con Bearer y conserva errores HTTP', async () => {
+  const llamadas = []; let fallo = false;
+  const respuesta = [{ id: 9, alerta: { id: 4 }, estadoAnterior: null }];
+  const injector = createEnvironmentInjector([{ provide: HttpClient, useValue: {
+    get: (url, opciones) => { llamadas.push([url, opciones]);
+      return fallo ? throwError(() => new HttpErrorResponse({ status: 403 })) : of(respuesta); },
+  } }]);
+  disposables.push(() => injector.destroy());
+  const s = runInInjectionContext(injector, () => new AlertasInternasService());
+  assert.equal(await s.obtenerHistorial(4), respuesta);
+  assert.equal(llamadas[0][0], `${API_BASE_URL}/alerta-interna/4/historial`);
+  assert.equal(llamadas[0][1].headers.get('Authorization'), 'Bearer token-controlado');
+  await s.obtenerHistorial(27); assert.equal(llamadas[1][0], `${API_BASE_URL}/alerta-interna/27/historial`);
+  for (const id of [0, -1, '4', NaN, 1.5, Number.MAX_SAFE_INTEGER + 1]) await assert.rejects(s.obtenerHistorial(id));
+  assert.equal(llamadas.length, 2);
+  fallo = true; await assert.rejects(s.obtenerHistorial(4), (error) => error.status === 403);
+});
+
+function bandejaHistorial(opciones = {}) {
+  const cambios = []; const consultas = [];
+  const injector = createEnvironmentInjector([PanelAvisosService, AvisosAlertasInternasUiService,
+    { provide: AlertasInternasService, useValue: {
+      obtenerHistorial: async id => { consultas.push(id); return []; },
+      confirmarRecepcion: async id => { cambios.push(id); return { id, estado: { codigo: 'RECIBIDA' } }; },
+      actualizarEstado: async (id, datos) => { cambios.push([id, datos]); return { id, estado: { codigo: datos.nuevoEstadoCodigo } }; },
+      ...opciones,
+    } },
+    { provide: AuthService, useValue: { usuario: () => ({ rol: 'seguridad' }) } },
+    { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => '4' } } } },
+    { provide: Router, useValue: {} },
+  ]);
+  disposables.push(() => injector.destroy());
+  const c = runInInjectionContext(injector, () => new BandejaAlertasComponent());
+  return { c, cambios, consultas };
+}
+test('PMS-317: la bandeja conecta el ID dinámico y refresca el historial tras recepción y cambios confirmados', async () => {
+  const { c, cambios, consultas } = bandejaHistorial();
+  await c.consultaHistorial(27); assert.deepEqual(consultas, [27]);
+  c.alertas.set([{ id: 4, estado: { codigo: 'EMITIDA' } }]); c.alertaSeleccionada.set(c.alertas()[0]);
+  for (const estado of ['RECIBIDA', 'EN_ATENCION', 'ATENDIDA']) {
+    const revision = c.revisionHistorial(); await c.avanzarFlujo(c.alertaSeleccionada());
+    assert.equal(c.alertaSeleccionada().estado.codigo, estado);
+    assert.equal(c.revisionHistorial(), revision + 1);
+  }
+  assert.equal(cambios.length, 3);
+});
+test('PMS-317: un cambio fallido no anuncia una nueva revisión y una respuesta tardía no cambia la selección', async () => {
+  const espera = diferido(); const { c } = bandejaHistorial({ confirmarRecepcion: () => espera.promise });
+  const primera = { id: 4, estado: { codigo: 'EMITIDA' } }, segunda = { id: 5, estado: { codigo: 'EMITIDA' } };
+  c.alertas.set([primera, segunda]); c.alertaSeleccionada.set(primera);
+  const pendiente = c.avanzarFlujo(primera); c.alertaSeleccionada.set(segunda);
+  espera.resolve({ id: 4, estado: { codigo: 'RECIBIDA' } }); await pendiente;
+  assert.equal(c.alertaSeleccionada(), segunda); assert.equal(c.revisionHistorial(), 0);
+  assert.equal(c.alertas()[0].estado.codigo, 'RECIBIDA');
+  const fallo = bandejaHistorial({ confirmarRecepcion: async () => { throw Error('fallo'); } });
+  fallo.c.alertaSeleccionada.set(primera); await fallo.c.avanzarFlujo(primera);
+  assert.equal(fallo.c.revisionHistorial(), 0); assert.ok(fallo.c.errorAccion());
+});
+test('PMS-317: actualizar la bandeja refresca el historial de la misma alerta', async () => {
+  const { c } = bandejaHistorial({ obtenerBandeja: async () => [{ id: 4, estado: { codigo: 'RECIBIDA' } }] });
+  c.alertaSeleccionada.set({ id: 4, estado: { codigo: 'EMITIDA' } });
+  await c.cargarBandeja(); assert.equal(c.revisionHistorial(), 1);
+  assert.equal(c.alertaSeleccionada().estado.codigo, 'RECIBIDA');
+});
 test('PMS-317: no anuncia persistencia ni crea una actuación mientras falta el contrato de registro', () => {
   let peticiones = 0;
   const injector = createEnvironmentInjector([PanelAvisosService, AvisosAlertasInternasUiService,
@@ -195,7 +259,7 @@ test('PMS-317: no anuncia persistencia ni crea una actuación mientras falta el 
   c.alertaSeleccionada.set({ id: 7, estado: { codigo: 'EN_ATENCION' } });
   c.descripcionAccion.set('Se realizó inspección'); c.fechaHoraAccion.set('2026-12-13T10:00');
   assert.equal(c.registroAccionesDisponible, false); c.guardarAccion();
-  assert.equal(c.bannerAccionExito(), null); assert.equal(c.consultaHistorial, null); assert.ok(c.errorAccion()); assert.equal(peticiones, 0);
+  assert.equal(c.bannerAccionExito(), null); assert.equal(typeof c.consultaHistorial, 'function'); assert.ok(c.errorAccion()); assert.equal(peticiones, 0);
 });
 
 function reporte(opciones = {}) {
