@@ -145,7 +145,20 @@ public class AlertaInternaServiceImpl implements AlertaInternaService {
                 .actualizadoEn(ahora)
                 .build();
 
-        return repositorio.save(alerta);
+        AlertaInternaEntity alertaGuardada = repositorio.save(alerta);
+
+        ActuacionAlertaInternaEntity actuacion = ActuacionAlertaInternaEntity.builder()
+                .alerta(alertaGuardada)
+                .actor(residente)
+                .estadoAnterior(null)
+                .estadoNuevo(estadoEmitida)
+                .observacion(null)
+                .creadoEn(ahora)
+                .build();
+
+        actuacionAlertaInternaRepositorio.save(actuacion);
+
+        return alertaGuardada;
     }
 
     // Consultar bandeja de administración y portería.
@@ -238,13 +251,32 @@ public class AlertaInternaServiceImpl implements AlertaInternaService {
 
         // Registrar usuario y fecha de recepción.
         LocalDateTime ahora = LocalDateTime.now();
-
         alerta.setEstado(estadoRecibida);
         alerta.setRecibidoPor(portero);
         alerta.setFechaRecepcion(ahora);
         alerta.setActualizadoEn(ahora);
 
-        return repositorio.save(alerta);
+        AlertaInternaEntity alertaGuardada = repositorio.save(alerta);
+
+        EstadoAlertaInternaEntity estadoEmitida =
+                estadoAlertaRepositorio.findByCodigo("EMITIDA")
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.INTERNAL_SERVER_ERROR,
+                                "No existe el estado EMITIDA en el catálogo."
+                        ));
+        
+        ActuacionAlertaInternaEntity actuacion = ActuacionAlertaInternaEntity.builder()
+                .alerta(alertaGuardada)
+                .actor(portero)
+                .estadoAnterior(estadoEmitida)
+                .estadoNuevo(estadoRecibida)
+                .observacion(null)
+                .creadoEn(ahora)
+                .build();
+
+        actuacionAlertaInternaRepositorio.save(actuacion);
+
+        return alertaGuardada;
     }
     
     
@@ -321,6 +353,16 @@ public class AlertaInternaServiceImpl implements AlertaInternaService {
         alerta.setActualizadoEn(ahora);
 
         return repositorio.save(alerta);
+    }
+    
+    @Override
+    public List<ActuacionAlertaInternaEntity> obtenerHistorial(Long id) {
+
+        // Validar que el usuario tenga permiso para consultar esta alerta.
+        findById(id);
+
+        // Obtener todas las actuaciones en orden cronológico.
+        return actuacionAlertaInternaRepositorio.findHistorialByAlertaId(id);
     }
     
 }

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import pe.com.promantenimineto.entity.ActuacionAlertaInternaEntity;
 import pe.com.promantenimineto.entity.AlertaInternaEntity;
 import pe.com.promantenimineto.service.AlertaInternaService;
 
@@ -62,5 +63,10 @@ public class AlertaInternaRestController {
     public ResponseEntity<AlertaInternaEntity> actualizarEstado( @PathVariable Long id, @RequestBody Map<String, String> body) {
         String observacion = body.get("observacion");
         return ResponseEntity.ok( servicio.actualizarEstado(id, observacion) );
+    }
+    
+    @GetMapping("/{id}/historial")
+    public List<ActuacionAlertaInternaEntity> obtenerHistorial(@PathVariable Long id) {
+        return servicio.obtenerHistorial(id);
     }
 }

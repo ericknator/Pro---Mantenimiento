@@ -30,7 +30,7 @@ public class ActuacionAlertaInternaEntity {
     private UsuarioPerfilEntity actor;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "estado_anterior_id", nullable = false)
+    @JoinColumn(name = "estado_anterior_id", nullable = true)
     private EstadoAlertaInternaEntity estadoAnterior;
 
     @ManyToOne(fetch = FetchType.LAZY)

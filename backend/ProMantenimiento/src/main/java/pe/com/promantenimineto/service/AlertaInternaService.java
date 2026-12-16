@@ -3,6 +3,7 @@ package pe.com.promantenimineto.service;
 
 import java.util.List;
 
+import pe.com.promantenimineto.entity.ActuacionAlertaInternaEntity;
 import pe.com.promantenimineto.entity.AlertaInternaEntity;
 
 public interface AlertaInternaService {
@@ -18,6 +19,8 @@ public interface AlertaInternaService {
     List<AlertaInternaEntity> findAllBandeja();
 
     List<AlertaInternaEntity> findByResidente();
+    
+    List<ActuacionAlertaInternaEntity> obtenerHistorial(Long id);
     
     AlertaInternaEntity confirmarRecepcion(Long id);
     
