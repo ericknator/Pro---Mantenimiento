@@ -8,8 +8,9 @@ export interface ActuacionAlertaVista {
   observacion: string | null;
   creadoEn: string;
   ordenFecha: string;
-  estadoAnterior: string;
+  estadoAnterior: string | null;
   estadoNuevo: string;
+  tipo: 'emision' | 'cambio-estado' | 'actuacion';
   cambioEstado: boolean;
 }
 
@@ -53,16 +54,18 @@ export function adaptarHistorialActuaciones(respuesta: unknown, alertaId: number
     const actor = objetoAlerta(datos?.['actor']);
     const anterior = objetoAlerta(datos?.['estadoAnterior']);
     const nuevo = objetoAlerta(datos?.['estadoNuevo']);
+    const esEmision = datos?.['estadoAnterior'] === null && nuevo?.['codigo'] === 'EMITIDA';
     const marca = marcaCivil(datos?.['creadoEn']);
     if (!datos || !idAlertaValido(datos['id']) || ids.has(datos['id']) ||
         alerta?.['id'] !== alertaId || !actor || !idAlertaValido(actor['id']) || !marca ||
-        !anterior || !nuevo || !idAlertaValido(anterior['id']) || !idAlertaValido(nuevo['id']) ||
-        typeof anterior['codigo'] !== 'string' || !anterior['codigo'].trim() ||
+        !nuevo || !idAlertaValido(nuevo['id']) ||
+        (!esEmision && (!anterior || !idAlertaValido(anterior['id']) ||
+          typeof anterior['codigo'] !== 'string' || !anterior['codigo'].trim())) ||
         typeof nuevo['codigo'] !== 'string' || !nuevo['codigo'].trim()) {
       throw new Error('El historial contiene datos incompletos o que no corresponden a esta alerta.');
     }
-    const mismoEstado = anterior['id'] === nuevo['id'];
-    if (mismoEstado !== (anterior['codigo'] === nuevo['codigo'])) {
+    const mismoEstado = !esEmision && anterior!['id'] === nuevo['id'];
+    if (!esEmision && mismoEstado !== (anterior!['codigo'] === nuevo['codigo'])) {
       throw new Error('No se pudo verificar la transición de una actuación.');
     }
     const observacion = datos['observacion'];
@@ -84,8 +87,9 @@ export function adaptarHistorialActuaciones(respuesta: unknown, alertaId: number
       id: datos['id'], alertaId, actorId: actor['id'],
       responsable: nombre || `Usuario #${actor['id']}`,
       observacion: descripcion, creadoEn: marca.fecha, ordenFecha: marca.orden,
-      estadoAnterior: nombreEstado(anterior), estadoNuevo: nombreEstado(nuevo),
-      cambioEstado: !mismoEstado,
+      estadoAnterior: esEmision ? null : nombreEstado(anterior!), estadoNuevo: nombreEstado(nuevo),
+      tipo: esEmision ? 'emision' : mismoEstado ? 'actuacion' : 'cambio-estado',
+      cambioEstado: !esEmision && !mismoEstado,
     };
   });
   return actuaciones.sort((a, b) => a.ordenFecha < b.ordenFecha ? -1

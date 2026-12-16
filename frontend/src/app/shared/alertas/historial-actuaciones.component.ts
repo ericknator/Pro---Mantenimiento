@@ -6,9 +6,9 @@ import {
 @Component({
   selector: 'app-historial-actuaciones', standalone: true,
   template: `<section aria-label="Historial de actuaciones">
-    <h3>Historial de actuaciones</h3>
+    <header><h3>Historial de actuaciones</h3>
     <button type="button" (click)="consultar()"
-      [disabled]="estado() === 'cargando' || !puedeConsultar">Actualizar historial</button>
+      [disabled]="estado() === 'cargando' || !puedeConsultar">Actualizar historial</button></header>
     <div role="status" aria-live="polite">
       @switch (estado()) {
         @case ('sin-consulta') {
@@ -21,8 +21,11 @@ import {
           <ol>
             @for (actuacion of actuaciones(); track actuacion.id) {
               <li>
-                <strong>{{ actuacion.cambioEstado ? 'Cambio de estado' : 'Actuación registrada' }}</strong>
-                <p>{{ fechaVisible(actuacion.creadoEn) }} · {{ actuacion.responsable }}</p>
+                <strong>{{ actuacion.tipo === 'emision' ? 'Alerta emitida' : actuacion.cambioEstado ? 'Cambio de estado' : 'Actuación registrada' }}</strong>
+                <p class="meta">{{ fechaVisible(actuacion.creadoEn) }} · {{ actuacion.responsable }}</p>
+                @if (actuacion.tipo === 'emision') {
+                  <p>Estado inicial: {{ actuacion.estadoNuevo }}</p>
+                }
                 @if (actuacion.cambioEstado) {
                   <p>{{ actuacion.estadoAnterior }} → {{ actuacion.estadoNuevo }}</p>
                 }
@@ -34,14 +37,19 @@ import {
       }
     </div>
   </section>`,
-  styles: `section { padding: 1rem; border: 1px solid var(--c-muted, #64708a); border-radius: 12px; }
-    h3 { margin-top: 0; } button { min-height: 44px; padding: .6rem 1rem; }
-    li { margin-block: 1rem; } p { overflow-wrap: anywhere; }`,
+  styles: `:host { display: block; } section { padding: 1rem; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; color: #1e293b; }
+    header { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+    h3 { margin: 0; font-size: .95rem; } button { min-height: 44px; padding: .6rem .85rem; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #2563eb; font: inherit; font-size: .8rem; cursor: pointer; }
+    button:hover:not(:disabled) { background: #eff6ff; } button:focus-visible { outline: 2px solid #0d9488; outline-offset: 3px; } button:disabled { opacity: .6; cursor: default; }
+    ol { list-style: none; padding: 0; margin: 1.25rem 0 0; } li { position: relative; margin-left: .3rem; padding: 0 0 1.25rem 1.2rem; border-left: 2px solid #dbeafe; }
+    li::before { content: ''; position: absolute; left: -6px; top: .25rem; width: 10px; height: 10px; border-radius: 50%; background: #0d9488; box-shadow: 0 0 0 3px #fff; }
+    li:last-child { padding-bottom: 0; } strong { font-size: .875rem; } p { margin: .5rem 0 0; font-size: .85rem; line-height: 1.5; overflow-wrap: anywhere; } .meta { color: #64748b; font-size: .78rem; }`,
 })
 export class HistorialActuacionesComponent implements OnChanges, OnDestroy {
   @Input() alertaId: number | null = null;
   /** Inyectar únicamente una consulta del servicio; nunca la operación de registro. */
   @Input() cargar: ((alertaId: number) => Promise<unknown>) | null = null;
+  @Input() revision = 0;
   readonly estado = signal<'sin-consulta' | 'cargando' | 'error' | 'sin-datos' | 'con-datos'>('sin-consulta');
   readonly actuaciones = signal<ActuacionAlertaVista[]>([]);
   readonly error = signal<string | null>(null);

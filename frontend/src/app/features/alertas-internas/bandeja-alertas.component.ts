@@ -53,7 +53,9 @@ export class BandejaAlertasComponent implements OnInit {
   readonly descripcionTocada = signal(false);
   readonly fechaHoraAccion = signal('');
   readonly registroAccionesDisponible = false;
-  readonly consultaHistorial: ((alertaId: number) => Promise<unknown>) | null = null;
+  readonly consultaHistorial = (alertaId: number): Promise<unknown> =>
+    this.alertasService.obtenerHistorial(alertaId);
+  readonly revisionHistorial = signal(0);
   readonly bannerAccionExito = signal<string | null>(null);
 
   readonly actorNombre = computed(
@@ -185,6 +187,7 @@ export class BandejaAlertasComponent implements OnInit {
         const id = Number(idStr);
         const refrescada = resultado.find((a) => a.id === id);
         this.alertaSeleccionada.set(refrescada ?? null);
+        if (refrescada) this.revisionHistorial.update((revision) => revision + 1);
       }
     } catch (err: unknown) {
       if (err instanceof HttpErrorResponse) {
@@ -242,7 +245,10 @@ export class BandejaAlertasComponent implements OnInit {
     this.alertas.update((actuales) =>
       actuales.map((item) => (item.id === actualizada.id ? actualizada : item))
     );
-    this.alertaSeleccionada.set(actualizada);
+    if (this.alertaSeleccionada()?.id === actualizada.id) {
+      this.alertaSeleccionada.set(actualizada);
+      this.revisionHistorial.update((revision) => revision + 1);
+    }
   }
 
   codigoEstado(alerta: AlertaInterna): string {

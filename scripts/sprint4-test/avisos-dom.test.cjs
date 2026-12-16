@@ -123,10 +123,62 @@ test('La raíz y la campana muestran al portero una alerta pendiente del primer 
 test('Administración puede leer el detalle de una alerta sin controles de confirmación o atención', async () => {
   const usuario = signal(cuenta); let consultas = 0;
   TestBed.configureTestingModule({ imports: [BandejaAlertasComponent], providers: [provideExperimentalZonelessChangeDetection(), provideRouter([]),
-    { provide: AuthService, useValue: { usuario } }, { provide: AlertasInternasService, useValue: { obtenerBandeja: async () => { consultas++; return [alertaReal()]; } } }] });
+    { provide: AuthService, useValue: { usuario } }, { provide: AlertasInternasService, useValue: {
+      obtenerBandeja: async () => { consultas++; return [alertaReal()]; }, obtenerHistorial: async () => [],
+    } }] });
   await TestBed.compileComponents(); const fixture = TestBed.createComponent(BandejaAlertasComponent);
   fixture.detectChanges(); await fixture.whenStable(); fixture.componentInstance.alertaSeleccionada.set(alertaReal()); fixture.detectChanges();
   assert.ok(fixture.nativeElement.textContent.includes('Portería y seguridad gestionan')); assert.equal(fixture.nativeElement.querySelector('.btn-emitir'), null);
   TestBed.inject(AvisosAlertasInternasUiService).actualizarBandeja.next(); await fixture.whenStable(); assert.equal(consultas, 2);
   usuario.set({ id: '4', rol: 'seguridad' }); fixture.detectChanges(); assert.ok(fixture.nativeElement.querySelector('.btn-emitir'));
+});
+
+test('Historial visible para administración: emisión, responsable, fecha y observaciones sin ejecutar HTML', async () => {
+  const consultas = [];
+  TestBed.configureTestingModule({ imports: [BandejaAlertasComponent], providers: [provideExperimentalZonelessChangeDetection(), provideRouter([]),
+    { provide: AuthService, useValue: { usuario: signal(cuenta) } },
+    { provide: AlertasInternasService, useValue: {
+      obtenerBandeja: async () => [alertaReal()], obtenerHistorial: async id => { consultas.push(id); return [
+        { id: 2, alerta: { id }, actor: { id: 4, nombres: 'Portería Controlada' },
+          estadoAnterior: { id: 1, codigo: 'EMITIDA' }, estadoNuevo: { id: 2, codigo: 'RECIBIDA' },
+          observacion: '<img src=x onerror=alert(1)>', creadoEn: '2026-12-16T10:01:00' },
+        { id: 1, alerta: { id }, actor: { id: 8, nombres: 'Rosa' }, estadoAnterior: null,
+          estadoNuevo: { id: 1, codigo: 'EMITIDA' }, observacion: null, creadoEn: '2026-12-16T10:00:00' },
+      ]; },
+    } }] });
+  await TestBed.compileComponents(); const fixture = TestBed.createComponent(BandejaAlertasComponent);
+  fixture.detectChanges(); await fixture.whenStable();
+  fixture.componentInstance.alertaSeleccionada.set(alertaReal()); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+  const historial = fixture.nativeElement.querySelector('app-historial-actuaciones');
+  assert.deepEqual(consultas, [17]); assert.equal(historial.querySelectorAll('li').length, 2);
+  const texto = historial.textContent;
+  assert.ok(texto.indexOf('Alerta emitida') < texto.indexOf('Cambio de estado'));
+  assert.ok(texto.includes('16/12/2026 10:00:00 · Rosa'));
+  assert.ok(texto.includes('EMITIDA → RECIBIDA')); assert.ok(texto.includes('Portería Controlada'));
+  assert.ok(texto.includes('<img')); assert.equal(historial.querySelector('img'), null);
+  assert.equal(fixture.nativeElement.querySelector('.btn-emitir'), null);
+  fixture.componentInstance.alertaSeleccionada.set(alertaReal('EMITIDA', 28)); fixture.detectChanges(); await fixture.whenStable();
+  assert.deepEqual(consultas, [17, 28]);
+});
+
+test('Portería recupera el historial del servidor al confirmar recepción desde el botón', async () => {
+  let recibida = false; const consultas = [];
+  TestBed.configureTestingModule({ imports: [BandejaAlertasComponent], providers: [provideExperimentalZonelessChangeDetection(), provideRouter([]),
+    { provide: AuthService, useValue: { usuario: signal({ id: '4', rol: 'seguridad' }) } },
+    { provide: AlertasInternasService, useValue: {
+      obtenerBandeja: async () => [alertaReal()],
+      confirmarRecepcion: async id => { recibida = true; return alertaReal('RECIBIDA', id); },
+      obtenerHistorial: async id => { consultas.push(id); return [{ id: recibida ? 2 : 1, alerta: { id },
+        actor: { id: 4, nombres: recibida ? 'Portero Controlado' : 'Rosa' },
+        estadoAnterior: recibida ? { id: 1, codigo: 'EMITIDA' } : null,
+        estadoNuevo: { id: recibida ? 2 : 1, codigo: recibida ? 'RECIBIDA' : 'EMITIDA' },
+        observacion: null, creadoEn: '2026-12-16T10:00:00' }]; },
+    } }] });
+  await TestBed.compileComponents(); const fixture = TestBed.createComponent(BandejaAlertasComponent);
+  fixture.detectChanges(); await fixture.whenStable(); fixture.componentInstance.alertaSeleccionada.set(alertaReal());
+  fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+  fixture.nativeElement.querySelector('button.btn-emitir').click(); await fixture.whenStable(); fixture.detectChanges();
+  const historial = fixture.nativeElement.querySelector('app-historial-actuaciones');
+  assert.deepEqual(consultas, [17, 17]); assert.ok(historial.textContent.includes('EMITIDA → RECIBIDA'));
+  assert.ok(historial.textContent.includes('Portero Controlado')); assert.ok(!historial.textContent.includes('Alerta emitida'));
 });

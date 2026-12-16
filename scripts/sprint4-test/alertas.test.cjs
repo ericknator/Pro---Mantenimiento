@@ -34,6 +34,32 @@ test('PMS-317: distingue actuación sin transición de un cambio de estado', () 
   assert.equal(rows[0].cambioEstado, true); assert.equal(rows[1].cambioEstado, false);
   assert.equal(rows[1].observacion, 'Se revisó el área indicada.');
 });
+test('PMS-317: la emisión admite origen nulo sin inventar un estado anterior ni una actuación', () => {
+  const [emision] = adaptarHistorialActuaciones([actuacion({
+    estadoAnterior: null, estadoNuevo: { id: 1, codigo: 'EMITIDA', nombre: 'Emitida' },
+    actor: { id: 8, nombres: 'Residente', apellidos: 'Controlado' }, observacion: null,
+  })], 12);
+  assert.equal(emision.tipo, 'emision'); assert.equal(emision.estadoAnterior, null);
+  assert.equal(emision.cambioEstado, false); assert.equal(emision.responsable, 'Residente Controlado');
+  assert.equal(emision.observacion, null);
+  assert.throws(() => adaptarHistorialActuaciones([actuacion({ estadoAnterior: undefined,
+    estadoNuevo: { id: 1, codigo: 'EMITIDA' } })], 12));
+});
+test('PMS-317: recupera una secuencia completa del contrato de historial del backend', () => {
+  const estados = ['EMITIDA', 'RECIBIDA', 'EN_ATENCION', 'ATENDIDA'].map((codigo, i) => ({ id: i + 1, codigo }));
+  const respuesta = estados.map((estadoNuevo, i) => actuacion({ id: i + 1,
+    estadoAnterior: estados[i - 1] ?? null, estadoNuevo, observacion: null,
+    creadoEn: `2026-12-16T10:0${i}:00` }));
+  const rows = adaptarHistorialActuaciones(respuesta.reverse(), 12);
+  assert.deepEqual(rows.map((a) => a.tipo), ['emision', 'cambio-estado', 'cambio-estado', 'cambio-estado']);
+  assert.deepEqual(rows.map((a) => a.id), [1, 2, 3, 4]);
+});
+test('PMS-317: un cambio de revisión vuelve a consultar la misma alerta', async () => {
+  let consultas = 0;
+  const c = fixture(async () => [actuacion({ id: ++consultas })]);
+  c.ngOnChanges(); await tick(); assert.equal(c.actuaciones()[0].id, 1);
+  c.revision++; c.ngOnChanges(); await tick(); assert.equal(c.actuaciones()[0].id, 2);
+});
 test('PMS-317: una actuación sin cambio de estado requiere descripción real', () => {
   for (const observacion of [null, '', '  ']) assert.throws(() => adaptarHistorialActuaciones([
     actuacion({ estadoAnterior: { id: 3, codigo: 'EN_ATENCION' }, observacion }),

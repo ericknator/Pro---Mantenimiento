@@ -52,6 +52,16 @@ export class AlertasInternasService {
 
     private readonly http = inject(HttpClient);
 
+    async obtenerHistorial(id: number): Promise<unknown> {
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            throw new Error('Selecciona una alerta válida para consultar su historial.');
+        }
+        const headers = await this.obtenerCabeceras();
+        return firstValueFrom(this.http.get<unknown>(
+            `${this.apiUrl}/alerta-interna/${id}/historial`, { headers }
+        ));
+    }
+
     async obtenerBandeja(): Promise<AlertaInterna[]> {
         const headers = await this.obtenerCabeceras();
 

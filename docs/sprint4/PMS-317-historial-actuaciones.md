@@ -1,5 +1,7 @@
 # PMS-317: preparación del historial de actuaciones
 
+> Registro histórico del 09/12. La conexión real del GET y el tratamiento de la emisión con origen nulo se incorporan el 16/12: [integración del historial](PMS-317-CONSULTA-HISTORIAL-2026-12-16.md). Las dependencias descritas abajo corresponden al corte original.
+
 Fecha de trabajo: 09/12/2026. Base revisada: `eba315a8028520d0e0e958cb8ab307250e58787a`.
 
 ## Alcance implementado
