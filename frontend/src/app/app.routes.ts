@@ -22,7 +22,7 @@ const modulosPendientes: Route[] = [...NAV_ITEMS, NOTIFICACIONES_ITEM, ...MANTEN
   }));
 
 const adminPendientes: Route[] = [
-  ...ADMIN_NAV_ITEMS.filter((i) => !['/administrador/mantenimiento', '/administrador/incidencias', '/administrador/alertas', '/administrador/residentes'].includes(i.route)).map((i) => ({
+  ...ADMIN_NAV_ITEMS.filter((i) => !['/administrador/dashboard', '/administrador/mantenimiento', '/administrador/incidencias', '/administrador/alertas', '/administrador/residentes'].includes(i.route)).map((i) => ({
     path: i.route.replace('/administrador/', ''),
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', volver: '/administrador/dashboard', volverTexto: 'Volver al dashboard' },
@@ -56,6 +56,13 @@ export const routes: Routes = [
     data: { roles: ['administrador'] },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      {
+        path: 'dashboard',
+        title: 'Dashboard general',
+        data: { fondo: 'edificio' },
+        loadComponent: () =>
+          import('./features/administrador/dashboard/dashboard-admin.component').then((m) => m.DashboardAdminComponent),
+      },
       {
         path: 'incidencias',
         pathMatch: 'full',

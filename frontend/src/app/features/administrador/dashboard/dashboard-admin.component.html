@@ -1,0 +1,337 @@
+<div class="dash-shell">
+  <header class="dash-header">
+    <span class="dash-eyebrow">CONDOMINIO NUEVO ALCÁZAR · ADMINISTRACIÓN</span>
+    <h1 class="dash-title">Dashboard general</h1>
+    <p class="dash-subtitle">Resumen del condominio · {{ fechaHoyTexto() }}</p>
+  </header>
+
+  <section class="glass-board">
+    <div class="board-topbar">
+      <div class="board-title-wrap">
+        <span class="board-label">RESUMEN DEL CONDOMINIO</span>
+        <span class="board-updated">
+          Actualizado hoy {{ resumen()?.actualizadoHora || '--:--' }}
+        </span>
+      </div>
+
+      <div class="periodo-pills">
+        <span class="periodo-text">Período:</span>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="periodo() === 'hoy'"
+          (click)="cambiarPeriodo('hoy')"
+        >
+          Hoy
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="periodo() === 'mes'"
+          (click)="cambiarPeriodo('mes')"
+        >
+          Este mes
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="periodo() === '3m'"
+          (click)="cambiarPeriodo('3m')"
+        >
+          Últimos 3 meses
+        </button>
+      </div>
+    </div>
+
+    @if (cargando() && !resumen()) {
+      <div class="estado-box">Cargando resumen del condominio...</div>
+    } @else if (error() && !resumen()) {
+      <div class="estado-box error">
+        <p>{{ error() }}</p>
+        <button type="button" class="pill-btn active" (click)="cargarDashboard(false)">Reintentar</button>
+      </div>
+    } @else {
+      @if (resumen(); as data) {
+      <div class="kpi-row">
+        <article class="kpi-card clickable" (click)="navegar('/administrador/incidencias/todas')">
+          <div class="kpi-head">
+            <span class="kpi-name">INCIDENCIAS ABIERTAS</span>
+            <span class="badge-pill red">{{ data.incidenciasCriticas }} CRÍTICAS</span>
+          </div>
+          <strong class="kpi-num">{{ data.incidenciasAbiertas }}</strong>
+          <span class="kpi-sub">
+            {{ data.incidenciasCriticas }} críticas · {{ data.incidenciasEnAtencion }} en atención
+          </span>
+        </article>
+
+        <article class="kpi-card clickable" (click)="navegar('/administrador/alertas/activas')">
+          <div class="kpi-head">
+            <span class="kpi-name">ALERTAS ACTIVAS</span>
+            <span class="badge-pill amber">
+              {{ data.alertasActivas > 0 ? 'EN CURSO' : 'AL DÍA' }}
+            </span>
+          </div>
+          <strong class="kpi-num">{{ data.alertasActivas }}</strong>
+          <span class="kpi-sub">
+            {{ data.alertasEnAtencion }} en atención · {{ data.alertasNuevas }} nueva{{ data.alertasNuevas === 1 ? '' : 's' }}
+          </span>
+        </article>
+
+        <article class="kpi-card clickable" (click)="navegar('/administrador/mantenimiento/calendario')">
+          <div class="kpi-head">
+            <span class="kpi-name">MANTENIMIENTOS</span>
+            <span class="badge-pill red">{{ data.mantenimientosVencidos }} VENCIDO{{ data.mantenimientosVencidos === 1 ? '' : 'S' }}</span>
+          </div>
+          <strong class="kpi-num">{{ data.mantenimientosPendientes }}</strong>
+          <span class="kpi-sub">
+            Próximos 15 días · {{ data.mantenimientosVencidos }} vencido{{ data.mantenimientosVencidos === 1 ? '' : 's' }}
+          </span>
+        </article>
+
+        <article class="kpi-card clickable" (click)="navegar('/administrador/finanzas')">
+          <div class="kpi-head">
+            <span class="kpi-name">MOROSIDAD</span>
+            <span class="badge-pill purple">{{ data.unidadesMorosas }} UNIDADES</span>
+          </div>
+          <strong class="kpi-num">
+            {{ data.disponibleFinanzas ? 'S/ ' + formatearMoneda(data.morosidadTotal) : 'Sin datos' }}
+          </strong>
+          <span class="kpi-sub">
+            {{ data.unidadesMorosas }} unidades con cuotas pendientes
+          </span>
+        </article>
+      </div>
+
+      <div class="mid-grid">
+        <article class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">INCIDENCIAS POR CATEGORÍA</h2>
+              <p class="panel-sub">{{ mesActualTexto() }} · {{ data.totalIncidenciasPeriodo }} casos</p>
+            </div>
+            <a class="panel-link" routerLink="/administrador/incidencias/todas">VER DETALLE →</a>
+          </div>
+
+          @if (data.categoriasIncidencias.length === 0) {
+            <div class="panel-empty">
+              {{ data.disponibleIncidencias ? 'No hay incidencias registradas en el período.' : 'Incidencias no disponibles en este momento.' }}
+            </div>
+          } @else {
+            <div class="cat-list">
+              @for (cat of data.categoriasIncidencias; track cat.nombre) {
+                <div class="cat-row clickable" (click)="navegar('/administrador/incidencias/todas')">
+                  <span class="cat-name">{{ cat.nombre }}</span>
+                  <div class="cat-track">
+                    <div class="cat-fill" [style.width.%]="cat.porcentaje"></div>
+                  </div>
+                  <strong class="cat-count">{{ cat.cantidad }}</strong>
+                </div>
+              }
+            </div>
+          }
+        </article>
+
+        <article class="panel-card">
+          <div class="panel-head">
+            <h2 class="panel-title">REQUIERE ATENCIÓN</h2>
+            <a class="panel-link" routerLink="/administrador/incidencias/pendientes">VER TODO →</a>
+          </div>
+
+          @if (data.requiereAtencion.length === 0) {
+            <div class="panel-empty">No hay pendientes urgentes en este momento.</div>
+          } @else {
+            <div class="urgent-list">
+              @for (item of data.requiereAtencion; track item.codigo + item.titulo) {
+                <div class="urgent-row clickable" (click)="navegar(item.ruta)">
+                  <div class="urgent-info">
+                    <span class="urgent-code">{{ item.codigo }}</span>
+                    <strong class="urgent-title">{{ item.titulo }}</strong>
+                    <span class="urgent-sub">{{ item.subtitulo }}</span>
+                  </div>
+                  <span
+                    class="badge-pill"
+                    [class.red]="item.tono === 'critica' || item.tono === 'vencido'"
+                    [class.amber]="item.tono === 'atencion'"
+                    [class.purple]="item.tono === 'deuda'"
+                  >
+                    {{ item.badge }}
+                  </span>
+                </div>
+              }
+            </div>
+          }
+        </article>
+
+        <div class="side-stack">
+          <article class="panel-card clickable" (click)="navegar('/administrador/emergencias')">
+            <h2 class="panel-title">EMERGENCIAS</h2>
+            <div class="emergencia-status">
+              <span class="status-dot" [class.red-dot]="data.emergenciasActivas > 0"></span>
+              <strong>{{ data.emergenciasActivas }} activas</strong>
+            </div>
+            <span class="panel-sub">Última: {{ data.ultimaEmergenciaTexto }}</span>
+          </article>
+
+          <article class="panel-card clickable" (click)="navegar('/administrador/seguridad')">
+            <h2 class="panel-title">VISITAS DE HOY</h2>
+            <div class="visitas-nums">
+              <div class="visita-col">
+                <strong class="num-dark">{{ data.visitasEsperadasHoy }}</strong>
+                <span>esperadas</span>
+              </div>
+              <div class="visita-col">
+                <strong class="num-teal">{{ data.visitasEnEdificioHoy }}</strong>
+                <span>en el edificio</span>
+              </div>
+            </div>
+            <span class="panel-sub">Control en Visitas → Validar</span>
+          </article>
+        </div>
+      </div>
+
+      <div class="bottom-grid">
+        <article class="panel-card clickable" (click)="navegar('/administrador/finanzas')">
+          <div class="panel-head">
+            <h2 class="panel-title">FINANZAS DEL MES</h2>
+            <a class="panel-link" routerLink="/administrador/finanzas" (click)="$event.stopPropagation()">
+              VER FINANZAS →
+            </a>
+          </div>
+
+          <div class="fin-body">
+            <div class="fin-left">
+              <div class="fin-kpis">
+                <div class="fin-stat">
+                  <span>Ingresos</span>
+                  <strong>S/ {{ formatearMoneda(data.ingresosMes) }}</strong>
+                </div>
+                <div class="fin-stat">
+                  <span>Gastos</span>
+                  <strong>S/ {{ formatearMoneda(data.gastosMes) }}</strong>
+                </div>
+                <div class="fin-stat">
+                  <span>Saldo</span>
+                  <strong class="saldo-pos">S/ {{ formatearMoneda(data.saldoMes) }}</strong>
+                </div>
+              </div>
+
+              <div class="bars-chart">
+                @for (b of data.barrasFinanzas; track b.mes) {
+                  <div class="bar-group">
+                    <div class="bars-pair">
+                      <div class="bar ingreso" [style.height.%]="b.alturaIngresos"></div>
+                      <div class="bar gasto" [style.height.%]="b.alturaGastos"></div>
+                    </div>
+                    <span class="bar-label">{{ b.mes }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <div class="fin-right">
+              <div class="legend-item">
+                <span class="dot-ing"></span>
+                <span>Ingresos</span>
+              </div>
+              <div class="legend-item">
+                <span class="dot-gas"></span>
+                <span>Gastos</span>
+              </div>
+              <div class="fin-meta">
+                <div>Gasto en mantenimiento: <strong>S/ {{ formatearMoneda(data.gastoMantenimientoMes) }}</strong></div>
+                <div>Cobranza del mes: <strong>{{ data.porcentajeCobranza }} %</strong></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="panel-head">
+            <h2 class="panel-title">PRÓXIMOS MANTENIMIENTOS</h2>
+            <a class="panel-link" routerLink="/administrador/mantenimiento/calendario">VER CALENDARIO →</a>
+          </div>
+
+          @if (data.proximosMantenimientos.length === 0) {
+            <div class="panel-empty">No hay mantenimientos programados próximos.</div>
+          } @else {
+            <div class="mant-list">
+              @for (m of data.proximosMantenimientos; track m.id) {
+                <div class="mant-row clickable" (click)="navegar(m.ruta)">
+                  <div class="fecha-pill" [class.vencido]="m.estado === 'VENCIDO'">
+                    <span>{{ m.dia }}</span>
+                    <small>{{ m.mes }}</small>
+                  </div>
+                  <div class="mant-info">
+                    <strong>{{ m.titulo }}</strong>
+                    <span>{{ m.subtitulo }}</span>
+                  </div>
+                  <span
+                    class="badge-pill"
+                    [class.red]="m.estado === 'VENCIDO'"
+                    [class.blue]="m.estado === 'PENDIENTE'"
+                    [class.gray]="m.estado === 'PROGRAMADO'"
+                  >
+                    {{ m.estado }}
+                  </span>
+                </div>
+              }
+            </div>
+          }
+        </article>
+      </div>
+      }
+    }
+  </section>
+
+  @if (popupVisible() && alertaActualPopup(); as alerta) {
+    <div class="alerta-modal-backdrop" (click)="cerrarPopup()">
+      <div class="alerta-modal" (click)="$event.stopPropagation()">
+        <div class="alerta-modal-head">
+          <div class="alerta-icon-circle">!</div>
+          <div class="alerta-head-text">
+            <span class="alerta-eyebrow">ALERTA INTERNA ACTIVA · PRIORIDAD ALTA</span>
+            <h2 class="alerta-modal-title">{{ alerta.titulo }}</h2>
+          </div>
+          <button type="button" class="modal-close" (click)="cerrarPopup()">×</button>
+        </div>
+
+        <div class="alerta-modal-body">
+          <p class="alerta-meta">
+            <strong>{{ alerta.codigo }}</strong> · reportada hoy {{ alerta.horaReporte }} por {{ alerta.reportadoPor }}
+          </p>
+          <p class="alerta-desc">{{ alerta.descripcion }}</p>
+
+          <div class="alerta-grid-info">
+            <div class="info-cell">
+              <span>ESTADO</span>
+              <strong>{{ alerta.estado }}</strong>
+            </div>
+            <div class="info-cell">
+              <span>RESPONSABLE</span>
+              <strong>{{ alerta.responsable }}</strong>
+            </div>
+            <div class="info-cell">
+              <span>ÚLTIMA ACCIÓN</span>
+              <strong>{{ alerta.ultimaAccionHora }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="alerta-modal-footer">
+          <div class="alerta-pager">
+            <span>{{ popupIndice() + 1 }} de {{ resumen()!.alertasPopup.length }} alertas</span>
+            @if (resumen()!.alertasPopup.length > 1) {
+              <button type="button" class="pager-btn" (click)="anteriorAlertaPopup()">‹</button>
+              <button type="button" class="pager-btn" (click)="siguienteAlertaPopup()">›</button>
+            }
+          </div>
+
+          <div class="alerta-actions">
+            <button type="button" class="btn-later" (click)="recordarMasTarde()">RECORDAR MÁS TARDE</button>
+            <button type="button" class="btn-ver-alerta" (click)="irAVerAlerta()">VER ALERTA</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>
