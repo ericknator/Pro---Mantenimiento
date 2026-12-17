@@ -22,7 +22,7 @@ const modulosPendientes: Route[] = [...NAV_ITEMS, NOTIFICACIONES_ITEM, ...MANTEN
   }));
 
 const adminPendientes: Route[] = [
-  ...ADMIN_NAV_ITEMS.filter((i) => !['/administrador/dashboard', '/administrador/mantenimiento', '/administrador/incidencias', '/administrador/alertas', '/administrador/residentes'].includes(i.route)).map((i) => ({
+  ...ADMIN_NAV_ITEMS.filter((i) => !['/administrador/dashboard', '/administrador/mantenimiento', '/administrador/incidencias', '/administrador/alertas', '/administrador/residentes', '/administrador/visitas'].includes(i.route)).map((i) => ({
     path: i.route.replace('/administrador/', ''),
     title: i.label,
     data: { titulo: i.label, fondo: 'edificio', volver: '/administrador/dashboard', volverTexto: 'Volver al dashboard' },
@@ -202,6 +202,13 @@ export const routes: Routes = [
             .then((m) => m.GestionUsuariosComponent),
       },
 
+      {
+        path: 'visitas',
+        title: 'Visitas del condominio',
+        data: { fondo: 'terraza' },
+        loadComponent: () =>
+          import('./features/administrador/visitas/visitas-admin.component').then((m) => m.VisitasAdminComponent),
+      },
       ...adminPendientes,
     ],
   },

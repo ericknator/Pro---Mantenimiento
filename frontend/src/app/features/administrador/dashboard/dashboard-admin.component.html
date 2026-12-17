@@ -172,8 +172,11 @@
             <span class="panel-sub">Última: {{ data.ultimaEmergenciaTexto }}</span>
           </article>
 
-          <article class="panel-card clickable" (click)="navegar('/administrador/seguridad')">
-            <h2 class="panel-title">VISITAS DE HOY</h2>
+          <article class="panel-card">
+            <div class="panel-head">
+              <h2 class="panel-title">VISITAS DE HOY</h2>
+              <a class="panel-link" routerLink="/administrador/visitas">Ver visitas →</a>
+            </div>
             <div class="visitas-nums">
               <div class="visita-col">
                 <strong class="num-dark">{{ data.visitasEsperadasHoy }}</strong>
@@ -184,7 +187,6 @@
                 <span>en el edificio</span>
               </div>
             </div>
-            <span class="panel-sub">Control en Visitas → Validar</span>
           </article>
         </div>
       </div>

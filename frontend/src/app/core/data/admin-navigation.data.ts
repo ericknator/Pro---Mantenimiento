@@ -11,6 +11,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: 'Alertas', icon: 'warning', route: '/administrador/alertas' },
   { label: 'Emergencias', icon: 'gpp_maybe', route: '/administrador/emergencias', danger: true },
   { label: 'Seguridad', icon: 'visibility', route: '/administrador/seguridad' },
+  { label: 'Visitas', icon: 'group', route: '/administrador/visitas' },
   { label: 'Áreas comunes', icon: 'event', route: '/administrador/areas-comunes' },
   { label: 'Comunicaciones', icon: 'campaign', route: '/administrador/comunicaciones' },
   { label: 'Reportes', icon: 'bar_chart', route: '/administrador/reportes' },
