@@ -1,0 +1,49 @@
+@let modulo = vista();
+<app-page-hero [title]="modulo.titulo" [subtitle]="modulo.subtitulo" tone="dark"
+  [backLink]="volver()" [backLabel]="volverTexto()" />
+
+<section class="panel modulo" [class.modulo--emergencia]="modulo.emergencia" aria-labelledby="titulo-modulo">
+  <header class="introduccion">
+    <span class="material-symbols-rounded icono-principal" aria-hidden="true">{{ modulo.icono }}</span>
+    <div>
+      <h2 id="titulo-modulo">{{ modulo.encabezado }}</h2>
+      <p>{{ modulo.descripcion }}</p>
+    </div>
+  </header>
+
+  <ul class="tarjetas">
+    @for (tarjeta of modulo.tarjetas; track tarjeta.titulo) {
+      <li class="tarjeta">
+        <span class="material-symbols-rounded icono" aria-hidden="true">{{ tarjeta.icono }}</span>
+        <h3>{{ tarjeta.titulo }}</h3>
+        <p>{{ tarjeta.texto }}</p>
+        @if (tarjeta.telefono; as telefono) {
+          <a class="llamada" [href]="'tel:' + telefono"
+            [attr.aria-label]="'Llamar a ' + tarjeta.titulo + ' al ' + telefono">
+            <span class="material-symbols-rounded" aria-hidden="true">call</span>
+            {{ telefono }}
+          </a>
+        } @else if (tarjeta.acceso) {
+          <a class="acceso acceso--tarjeta" [routerLink]="tarjeta.acceso.ruta">
+            {{ tarjeta.acceso.label }}
+            <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+          </a>
+        }
+      </li>
+    }
+  </ul>
+
+  @if (modulo.acceso || modulo.fuente) {
+    <footer class="acciones">
+      @if (modulo.acceso; as acceso) {
+        <a class="acceso" [routerLink]="acceso.ruta">
+          {{ acceso.label }}
+          <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+        </a>
+      }
+      @if (modulo.fuente; as fuente) {
+        <a class="fuente" [href]="fuente">Directorio oficial de emergencias</a>
+      }
+    </footer>
+  }
+</section>

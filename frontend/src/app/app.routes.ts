@@ -3,7 +3,7 @@ import { NAV_ITEMS, NOTIFICACIONES_ITEM, MANTENIMIENTO_ACTIONS, MODULOS_PORTERIA
 import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
 import { MainLayoutComponent } from './layout/main-layout/main-layout.component';
 import { AdminLayoutComponent } from './features/administrador/admin-layout/admin-layout.component';
-import { ADMIN_MANTENIMIENTO_ACTIONS, ADMIN_NAV_ITEMS } from './core/data/admin-navigation.data';
+import { ADMIN_MANTENIMIENTO_ACTIONS, ADMIN_NAV_ITEMS, MODULOS_APOYO_ADMIN } from './core/data/admin-navigation.data';
 import { ADMIN_INCIDENCIAS_ACTIONS, PORTERIA_INCIDENCIAS_ACTIONS } from './core/data/admin-incidencias.data';
 import { IncidenciasAdminService } from './core/services/incidencias-admin.service';
 import { ADMIN_ALERTAS_ACTIONS } from './core/data/admin-alertas.data';
@@ -32,12 +32,14 @@ const modulosPorteria: Route[] = MODULOS_PORTERIA.map((modulo) => ({
   loadComponent: () => import('./features/seguridad/modulos/modulo-porteria.component').then((m) => m.ModuloPorteriaComponent),
 }));
 
+const modulosApoyoAdmin: Route[] = MODULOS_APOYO_ADMIN.map((modulo) => ({
+  path: modulo,
+  title: ADMIN_NAV_ITEMS.find((item) => item.route === `/administrador/${modulo}`)?.label,
+  data: { fondo: 'terraza', modulo },
+  loadComponent: () => import('./features/administrador/modulos/modulo-admin.component').then((m) => m.ModuloAdminComponent),
+}));
+
 const adminPendientes: Route[] = [
-  ...ADMIN_NAV_ITEMS.filter((i) => !['/administrador/dashboard', '/administrador/mantenimiento', '/administrador/incidencias', '/administrador/alertas', '/administrador/residentes', '/administrador/visitas'].includes(i.route)).map((i) => ({
-    path: i.route.replace('/administrador/', ''),
-    title: i.label,
-    data: { titulo: i.label, fondo: 'edificio', volver: '/administrador/dashboard', volverTexto: 'Volver al dashboard' },
-  })),
   ...ADMIN_INCIDENCIAS_ACTIONS.filter((i) => i.route !== '/administrador/incidencias/pendientes' && i.route !== '/administrador/incidencias/todas').map((i) => ({
     path: i.route.replace('/administrador/', ''),
     title: i.label,
@@ -239,6 +241,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/administrador/visitas/visitas-admin.component').then((m) => m.VisitasAdminComponent),
       },
+      ...modulosApoyoAdmin,
       ...adminPendientes,
     ],
   },

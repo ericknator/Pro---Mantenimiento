@@ -1,3 +1,5 @@
+:host { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+
 .modulo {
   --acento: #075e57;
   --fondo-acento: #e7f5f1;
@@ -95,7 +97,9 @@ p { color: #4b5668; font-size: 0.91rem; line-height: 1.55; }
   font-variant-numeric: tabular-nums;
 }
 
-.acciones a:hover,
+.acceso--tarjeta { margin-top: auto; }
+
+.acceso:hover,
 .llamada:hover { text-decoration: underline; }
 .fuente { color: #4b5668; font-size: 0.84rem; text-decoration: underline; }
 
