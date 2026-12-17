@@ -74,7 +74,11 @@ export function resolverNavegacionPorRol(
 ): NavItem[] {
   const visibles = rol === 'seguridad'
     ? items.filter((item) => !MODULOS_OCULTOS_PORTERIA.has(item.route))
-    : items;
+    : rol === 'mantenimiento'
+      ? items.filter((item) =>
+          ['/inicio', '/incidencias', '/mantenimiento', '/modulo/emergencia', '/modulo/comunicados', '/modulo/mi-perfil'].includes(item.route)
+        )
+      : items;
 
   return visibles.map((item) => {
     if (rol === 'seguridad') {

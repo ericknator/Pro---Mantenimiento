@@ -1,0 +1,41 @@
+<app-page-hero
+  title="Emergencia"
+  [subtitle]="subtitulo()"
+  tone="dark"
+  [backLink]="backLink()"
+  backLabel="VOLVER AL INICIO"
+/>
+
+<section class="panel modulo modulo--emergencia" aria-labelledby="titulo-emergencia">
+  <header class="introduccion">
+    <span class="material-symbols-rounded icono-principal" aria-hidden="true">emergency</span>
+    <div>
+      <h2 id="titulo-emergencia">Líneas de emergencia</h2>
+      <p>Ante una emergencia, llama al servicio correspondiente e indica la dirección, el punto de acceso y lo ocurrido.</p>
+    </div>
+  </header>
+
+  <ul class="tarjetas">
+    @for (tarjeta of lineas; track tarjeta.titulo) {
+      <li class="tarjeta">
+        <span class="material-symbols-rounded icono" aria-hidden="true">{{ tarjeta.icono }}</span>
+        <h3>{{ tarjeta.titulo }}</h3>
+        <p>{{ tarjeta.texto }}</p>
+        <a
+          class="llamada"
+          [href]="'tel:' + tarjeta.telefono"
+          [attr.aria-label]="'Llamar a ' + tarjeta.titulo + ' al ' + tarjeta.telefono"
+        >
+          <span class="material-symbols-rounded" aria-hidden="true">call</span>
+          {{ tarjeta.telefono }}
+        </a>
+      </li>
+    }
+  </ul>
+
+  <footer class="acciones">
+    <a class="fuente" href="https://www.gob.pe/539-telefonos-de-emergencia" target="_blank" rel="noopener noreferrer">
+      Directorio oficial de emergencias
+    </a>
+  </footer>
+</section>

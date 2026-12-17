@@ -1,0 +1,108 @@
+<app-page-hero
+  eyebrow="CONDOMINIO NUEVO ALCÁZAR"
+  title="Comunicados"
+  subtitle="Avisos oficiales, programación técnica y novedades del edificio."
+  [backLink]="backLink()"
+  backLabel="VOLVER AL INICIO"
+/>
+
+<div class="comunicados-shell">
+  <section class="glass-card">
+    <div class="toolbar">
+      <div class="pills">
+        <button
+          type="button"
+          class="pill"
+          [class.active]="filtroCategoria() === 'TODOS'"
+          (click)="filtroCategoria.set('TODOS')"
+        >
+          Todos
+        </button>
+        <button
+          type="button"
+          class="pill"
+          [class.active]="filtroCategoria() === 'MANTENIMIENTO'"
+          (click)="filtroCategoria.set('MANTENIMIENTO')"
+        >
+          Mantenimiento
+        </button>
+        <button
+          type="button"
+          class="pill"
+          [class.active]="filtroCategoria() === 'SEGURIDAD'"
+          (click)="filtroCategoria.set('SEGURIDAD')"
+        >
+          Seguridad
+        </button>
+        <button
+          type="button"
+          class="pill"
+          [class.active]="filtroCategoria() === 'GENERAL'"
+          (click)="filtroCategoria.set('GENERAL')"
+        >
+          General
+        </button>
+      </div>
+
+      <input
+        type="search"
+        class="search-input"
+        placeholder="Buscar comunicado..."
+        [ngModel]="busqueda()"
+        (ngModelChange)="busqueda.set($event)"
+      />
+    </div>
+
+    @if (cargando()) {
+      <div class="estado-vacio">Cargando comunicados...</div>
+    } @else if (filtrados().length === 0) {
+      <div class="estado-vacio">No se encontraron comunicados para el filtro aplicado.</div>
+    } @else {
+      <div class="layout-grid">
+        <div class="lista-col">
+          @for (item of filtrados(); track item.id) {
+            <article
+              class="com-item"
+              [class.selected]="seleccionado()?.id === item.id"
+              (click)="seleccionar(item)"
+            >
+              <div class="com-meta">
+                <span
+                  class="cat-tag"
+                  [class.mant]="item.categoria === 'MANTENIMIENTO'"
+                  [class.seg]="item.categoria === 'SEGURIDAD'"
+                >
+                  {{ item.categoria }}
+                </span>
+                <span class="com-date">{{ formatearFecha(item.fecha) }}</span>
+              </div>
+              <h3 class="com-title">{{ item.titulo }}</h3>
+              <p class="com-preview">{{ item.contenido }}</p>
+            </article>
+          }
+        </div>
+
+        <aside class="detalle-col">
+          @if (seleccionado(); as sel) {
+            <div class="detalle-box">
+              <div class="com-meta">
+                <span
+                  class="cat-tag"
+                  [class.mant]="sel.categoria === 'MANTENIMIENTO'"
+                  [class.seg]="sel.categoria === 'SEGURIDAD'"
+                >
+                  {{ sel.categoria }}
+                </span>
+                <span class="com-date">{{ formatearFecha(sel.fecha) }}</span>
+              </div>
+              <h2 class="detalle-title">{{ sel.titulo }}</h2>
+              <p class="detalle-autor">Publicado por {{ sel.autor }}</p>
+              <div class="detalle-divider"></div>
+              <p class="detalle-body">{{ sel.contenido }}</p>
+            </div>
+          }
+        </aside>
+      </div>
+    }
+  </section>
+</div>

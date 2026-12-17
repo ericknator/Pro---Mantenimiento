@@ -13,6 +13,8 @@ const modulosPendientes: Route[] = [...NAV_ITEMS, NOTIFICACIONES_ITEM, ...MANTEN
     i.route.startsWith('/modulo/') &&
     i.route !== '/modulo/alertas' &&
     i.route !== '/modulo/visitas' &&
+    i.route !== '/modulo/comunicados' &&
+    i.route !== '/modulo/emergencia' &&
     i.route !== '/modulo/mi-perfil'
   )
   .map((i) => ({
@@ -462,6 +464,18 @@ export const routes: Routes = [
         title: 'Mi perfil',
         data: { fondo: 'terraza' },
         loadComponent: () => import('./features/perfil/mi-perfil.component').then((m) => m.MiPerfilComponent),
+      },
+      {
+        path: 'modulo/comunicados',
+        title: 'Comunicados',
+        data: { menu: 'rail', fondo: 'terraza' },
+        loadComponent: () => import('./features/comunicados/comunicados.component').then((m) => m.ComunicadosComponent),
+      },
+      {
+        path: 'modulo/emergencia',
+        title: 'Emergencia',
+        data: { menu: 'rail', fondo: 'terraza' },
+        loadComponent: () => import('./features/emergencia/emergencia.component').then((m) => m.EmergenciaComponent),
       },
       {
         path: 'modulo/visitas',
