@@ -18,6 +18,10 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: 'Configuración', icon: 'tune', route: '/administrador/configuracion' },
 ];
 
+export const MODULOS_APOYO_ADMIN = [
+  'edificio', 'finanzas', 'emergencias', 'seguridad', 'areas-comunes', 'comunicaciones', 'reportes', 'configuracion',
+] as const;
+
 /** Opciones del módulo Mantenimiento (panel inferior del Figma). */
 export const ADMIN_MANTENIMIENTO_ACTIONS: NavItem[] = [
   { label: 'Mantenimientos', icon: 'settings', route: '/administrador/mantenimiento/mantenimientos' },

@@ -1,26 +1,9 @@
 import { MODULOS_PORTERIA } from '../../../core/data/navigation.data';
+import { DIRECTORIO_EMERGENCIAS, VistaModuloApoyo } from '../../../shared/modulo-apoyo/modulo-apoyo.data';
 
 export type ModuloPorteria = typeof MODULOS_PORTERIA[number];
 
-interface Tarjeta {
-  icono: string;
-  titulo: string;
-  texto: string;
-  telefono?: string;
-}
-
-interface VistaPorteria {
-  titulo: string;
-  subtitulo: string;
-  encabezado: string;
-  icono: string;
-  descripcion: string;
-  tarjetas: Tarjeta[];
-  acceso: { label: string; ruta: string };
-  fuente?: string;
-}
-
-export const VISTAS_PORTERIA: Record<ModuloPorteria, VistaPorteria> = {
+export const VISTAS_PORTERIA: Record<ModuloPorteria, VistaModuloApoyo> = {
   comunicados: {
     titulo: 'Comunicados',
     subtitulo: 'Orientación para el cambio de turno.',
@@ -63,15 +46,7 @@ export const VISTAS_PORTERIA: Record<ModuloPorteria, VistaPorteria> = {
   emergencia: {
     titulo: 'Emergencia',
     subtitulo: 'Contactos de emergencia para Portería.',
-    encabezado: 'Líneas de emergencia',
-    icono: 'emergency',
-    descripcion: 'Ante una emergencia, llama al servicio correspondiente e indica la dirección, el punto de acceso y lo ocurrido.',
-    tarjetas: [
-      { icono: 'local_police', titulo: 'Policía Nacional', texto: 'Delitos y situaciones de riesgo.', telefono: '105' },
-      { icono: 'local_fire_department', titulo: 'Bomberos', texto: 'Incendios y rescates.', telefono: '116' },
-      { icono: 'medical_services', titulo: 'SAMU', texto: 'Emergencias médicas en Lima.', telefono: '106' },
-    ],
+    ...DIRECTORIO_EMERGENCIAS,
     acceso: { label: 'Ver alertas internas', ruta: '/seguridad/alertas' },
-    fuente: 'https://www.gob.pe/institucion/sutran/contacto-y-numeros-de-emergencias',
   },
 };
