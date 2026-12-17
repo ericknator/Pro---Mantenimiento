@@ -57,6 +57,8 @@ public class SecurityConfig {
                 ).hasRole("ADMINISTRADOR")
                 .requestMatchers(HttpMethod.PATCH, "/api/incidencia/*/activo")
                     .hasRole("ADMINISTRADOR")
+                .requestMatchers("/api/incidencia/gestion", "/api/incidencia/gestion/**")
+                    .hasAnyRole("ADMINISTRADOR", "PORTERIA_SEGURIDAD")
                 .anyRequest().authenticated()
             )
             .addFilterBefore(

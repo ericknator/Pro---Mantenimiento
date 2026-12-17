@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import pe.com.promantenimineto.dto.IncidenciaGestionDto;
 import pe.com.promantenimineto.entity.UsuarioPerfilEntity;
 import pe.com.promantenimineto.entity.UsuarioUnidadEntity;
 import pe.com.promantenimineto.entity.ActuacionIncidenciaEntity;
@@ -673,8 +674,27 @@ public class IncidenciaServiceImpl implements IncidenciaService{
     
     
     @Override
+    @Transactional(readOnly = true)
+    public List<IncidenciaGestionDto> listarGestion() {
+        autorizarGestion(true);
+        return repositorio.findAllByOrderByFechaReporteDesc().stream()
+                .map(IncidenciaGestionDto::desde)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public IncidenciaGestionDto clasificarDesdeGestion(IncidenciaEntity obj, Long id) {
+        return IncidenciaGestionDto.desde(clasificarConActor(obj, id, autorizarGestion(true)));
+    }
+
+    @Override
     @Transactional
     public IncidenciaEntity clasificar(IncidenciaEntity obj, Long id) {
+        return clasificarConActor(obj, id, autorizarGestion(false));
+    }
+
+    private UsuarioPerfilEntity autorizarGestion(boolean admitePorteria) {
 
         Authentication authentication =
             SecurityContextHolder.getContext().getAuthentication();
@@ -682,21 +702,24 @@ public class IncidenciaServiceImpl implements IncidenciaService{
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || !(authentication.getPrincipal()
-                    instanceof UsuarioPerfilEntity administrador)) {
+                    instanceof UsuarioPerfilEntity actor)) {
             throw new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED,
                 "Debes iniciar sesión."
             );
         }
 
-        if (administrador.getRol() == null
-                || !"ADMINISTRADOR".equals(
-                    administrador.getRol().getCodigo())) {
+        String rol = actor.getRol() == null ? null : actor.getRol().getCodigo();
+        if (!"ADMINISTRADOR".equals(rol) && !(admitePorteria && "PORTERIA_SEGURIDAD".equals(rol))) {
             throw new ResponseStatusException(
                 HttpStatus.FORBIDDEN,
-                "Solo el administrador puede clasificar incidencias."
+                "No tienes permisos para gestionar incidencias."
             );
         }
+        return actor;
+    }
+
+    private IncidenciaEntity clasificarConActor(IncidenciaEntity obj, Long id, UsuarioPerfilEntity actor) {
 
         // CA-02: validar los campos obligatorios.
         if (obj == null
@@ -710,7 +733,7 @@ public class IncidenciaServiceImpl implements IncidenciaService{
             );
         }
 
-        IncidenciaEntity existente = repositorio.findById(id)
+        IncidenciaEntity existente = repositorio.findParaAsignacion(id)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
                 "Incidencia no encontrada."
@@ -799,7 +822,7 @@ public class IncidenciaServiceImpl implements IncidenciaService{
         	ActuacionIncidenciaEntity actuacion =
         	    ActuacionIncidenciaEntity.builder()
         	        .incidencia(existente)
-        	        .actor(administrador)
+                    .actor(actor)
         	        .tipoAccion(tipoAccion)
         	        .descripcion("Clasificación de incidencia. Categoría: "
         	            + categoria.getNombre()
@@ -824,7 +847,7 @@ public class IncidenciaServiceImpl implements IncidenciaService{
         	AsignacionIncidenciaEntity asignacion = new AsignacionIncidenciaEntity();
 
         	asignacion.setIncidencia(incidenciaGuardada);
-        	asignacion.setAsignadoPor(administrador);
+            asignacion.setAsignadoPor(actor);
         	asignacion.setResponsableUsuario(responsable);
         	asignacion.setObservacion("Asignación realizada durante la clasificación de la incidencia.");
 

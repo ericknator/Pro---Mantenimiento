@@ -1,7 +1,7 @@
 <app-page-hero
   tone="dark"
   [eyebrow]="eyebrow"
-  backLink="/administrador/incidencias/todas"
+  [backLink]="baseIncidencias + '/todas'"
   backLabel="Volver"
   title="Detalle de la incidencia"
   subtitle="Define la categoría, prioridad y asignacion del caso reportado."
@@ -14,7 +14,7 @@
         <div class="ok" role="status">
           <span class="material-symbols-rounded">check_circle</span>
           <div>
-            <strong>Clasificación guardada</strong>
+            <strong>Asignación guardada</strong>
             <small>{{ inc.categoria }} · Prioridad {{ inc.prioridad }} · Estado: {{ inc.estado }}</small>
           </div>
         </div>
@@ -99,7 +99,7 @@
       </label>
 
       <button type="submit" class="btn" [disabled]="enviando() || !puedeClasificar()">
-        {{ enviando() ? 'Guardando…' : 'Guardar clasificación' }}
+        {{ enviando() ? 'Guardando…' : porteria ? 'Asignar incidencia' : 'Guardar clasificación' }}
         <span class="material-symbols-rounded">arrow_forward</span>
       </button>
     </form>
@@ -119,6 +119,7 @@
         <dt>Asignado a</dt><dd>{{ inc.responsable || 'No asignado' }}</dd>
         <dt>Activo relacionado</dt><dd>{{ inc.activo ? inc.activo.codigo + ' · ' + inc.activo.nombre : 'Sin activo relacionado' }}</dd>
       </dl>
+      @if (!porteria) {
       <form class="activo-form" [formGroup]="formActivo" (ngSubmit)="guardarActivo()">
         <h3>Relacionar con un activo</h3>
         <p>Selecciona el equipo involucrado. Las incidencias generales pueden quedar sin activo relacionado.</p>
@@ -150,13 +151,14 @@
         @if (errorActivo()) { <p class="fail" role="alert">{{ errorActivo() }}</p> }
         @if (mensajeActivo()) { <p class="ok" role="status">{{ mensajeActivo() }}</p> }
       </form>
+      }
 
     </section>
   </div>
 } @else {
   <section class="panel dock">
     <header class="panel__head"><h2 class="label">Incidencia no disponible</h2></header>
-    <p class="vacio">{{ cargando() ? 'Cargando…' : 'No se encontró la incidencia solicitada.' }}</p>
-    <a class="btn" routerLink="/administrador/incidencias/pendientes">Volver a pendientes</a>
+    <p class="vacio">{{ cargando() ? 'Cargando…' : error() || 'No se encontró la incidencia solicitada.' }}</p>
+    <a class="btn" [routerLink]="baseIncidencias + '/pendientes'">Volver a pendientes</a>
   </section>
 }

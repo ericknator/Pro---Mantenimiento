@@ -87,12 +87,15 @@ export class IncidenciasAdminService {
   }
 
   /** Lista las incidencias desde el servidor (GET /incidencia). */
-  async cargar(): Promise<void> {
+  async cargar(gestionPorteria = false): Promise<void> {
+    if (this.cargando()) return;
     this.cargando.set(true);
     this.error.set('');
     try {
       const datos = await firstValueFrom(
-        this.http.get<IncidenciaApi[]>(`${API_BASE}/incidencia`, { headers: await this.cabeceras() }),
+        this.http.get<IncidenciaApi[]>(`${API_BASE}/incidencia${gestionPorteria ? '/gestion' : ''}`, {
+          headers: await this.cabeceras(),
+        }).pipe(timeout(15000)),
       );
       if (!Array.isArray(datos)) throw new Error('Formato de respuesta inesperado');
       this.incidencias.set(datos.map(aModelo).sort((a, b) => b.fecha.getTime() - a.fecha.getTime()));
@@ -113,7 +116,8 @@ export class IncidenciasAdminService {
     id: string,
     categoriaId: number,
     prioridadId: number,
-    responsableId: number
+    responsableId: number,
+    gestionPorteria = false
   ): Promise<IncidenciaAdmin> {
 
     const cuerpo = {
@@ -124,7 +128,7 @@ export class IncidenciasAdminService {
 
     const respuesta = await firstValueFrom(
       this.http.put<IncidenciaApi>(
-        `${API_BASE}/incidencia/${id}/clasificacion`,
+        `${API_BASE}/incidencia${gestionPorteria ? '/gestion' : ''}/${id}/clasificacion`,
         cuerpo,
         { headers: await this.cabeceras() }
       )
@@ -144,9 +148,9 @@ export class IncidenciasAdminService {
       switch (error.status) {
         case 0: return 'No se pudo conectar con el servidor. Verifica que el backend esté encendido.';
         case 400:
-        case 422: return 'El servidor rechazó la categoría o la prioridad enviada. No se guardaron cambios.';
+        case 422: return 'El servidor rechazó la categoría, prioridad o responsable. Revisa la selección.';
         case 401: return 'Tu sesión no es válida. Vuelve a iniciar sesión.';
-        case 403: return 'Solo administración puede clasificar incidencias.';
+        case 403: return 'Tu cuenta no tiene permisos para esta operación de incidencias.';
         case 404: return 'La incidencia ya no existe en el servidor.';
         case 409: return 'La incidencia cambió mientras la editabas. Actualiza la lista e inténtalo de nuevo.';
         case 500: return 'El servidor no pudo procesar la clasificación (error 500). No se guardaron cambios y se mantiene el valor anterior.';

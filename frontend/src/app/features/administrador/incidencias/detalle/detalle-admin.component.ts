@@ -22,7 +22,10 @@ import { UsuarioPerfilService, RolResponsable, UsuarioResponsable } from '../../
 export class DetalleAdminComponent {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(IncidenciasAdminService);
-  private readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id'))), { initialValue: null });
+  private readonly route = inject(ActivatedRoute);
+  private readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: null });
+  readonly porteria = this.route.snapshot.data['gestionPorteria'] === true;
+  readonly baseIncidencias = this.porteria ? '/seguridad/incidencias' : '/administrador/incidencias';
   private readonly usuariosService = inject(UsuarioPerfilService);
   private readonly relacionActivos = inject(IncidenciaActivoService);
   readonly activos = signal<ActivoSeleccionable[]>([]);
@@ -43,7 +46,7 @@ export class DetalleAdminComponent {
   cargandoRoles = signal(false);
   cargandoResponsables = signal(false);
 
-  eyebrow = `${EDIFICIO_NOMBRE} · Administración`;
+  eyebrow = `${EDIFICIO_NOMBRE} · ${this.porteria ? 'Portería' : 'Administración'}`;
   categorias = CATEGORIAS_BD;
   prioridades = PRIORIDADES_BD;
 
@@ -62,11 +65,11 @@ export class DetalleAdminComponent {
   enviando = signal(false);
   error = signal('');
   confirmada = signal(false);
-  private inicializado = false;
+  private formularioInicializadoPara: string | null = null;
 
   constructor() {
     void this.cargarRoles();
-    void this.cargarActivos();
+    if (!this.porteria) void this.cargarActivos();
     effect(() => {
       const inc = this.incidencia();
       if (inc && this.activoInicializadoPara !== inc.id) {
@@ -76,13 +79,13 @@ export class DetalleAdminComponent {
       }
     });
 
-    if (this.service.incidencias().length === 0) void this.service.cargar();
+    if (this.porteria || this.service.incidencias().length === 0) void this.service.cargar(this.porteria);
 
     // Precarga el formulario con los valores actuales cuando la incidencia está disponible
     effect(() => {
       const inc = this.incidencia();
-      if (inc && !this.inicializado) {
-        this.inicializado = true;
+      if (inc && inc.id !== this.formularioInicializadoPara) {
+        this.formularioInicializadoPara = inc.id;
         this.form.patchValue({ categoria: inc.categoriaId, prioridad: inc.prioridadId });
       }
     });
@@ -95,7 +98,7 @@ export class DetalleAdminComponent {
 
   async guardar(): Promise<void> {
     const inc = this.incidencia();
-    if (!inc) return;
+    if (!inc || !this.puedeClasificar() || this.enviando()) return;
 
     this.error.set('');
     this.confirmada.set(false);
@@ -115,7 +118,8 @@ export class DetalleAdminComponent {
         inc.id,
         categoria!,
         prioridad!,
-        responsableId!
+        responsableId!,
+        this.porteria
       );
 
       this.confirmada.set(true);
@@ -126,12 +130,16 @@ export class DetalleAdminComponent {
           'No se pudo guardar la clasificación y asignación.'
         )
       );
+      if (e instanceof HttpErrorResponse && e.status === 409) {
+        await this.service.cargar(this.porteria);
+      }
     } finally {
       this.enviando.set(false);
     }
   }
 
   async cargarActivos(): Promise<void> {
+    if (this.porteria) return;
     this.cargandoActivos.set(true);
     this.errorCargaActivos.set('');
     try {
@@ -145,7 +153,7 @@ export class DetalleAdminComponent {
 
   async guardarActivo(): Promise<void> {
     const inc = this.incidencia();
-    if (!inc || this.guardandoActivo() || this.formActivo.invalid || this.errorCargaActivos()) return;
+    if (this.porteria || !inc || this.guardandoActivo() || this.formActivo.invalid || this.errorCargaActivos()) return;
     this.guardandoActivo.set(true);
     this.errorActivo.set('');
     this.mensajeActivo.set('');

@@ -11,3 +11,8 @@ export const ADMIN_INCIDENCIAS_ACTIONS: NavItem[] = [
   { label: 'Asignaciones', icon: 'assignment', route: '/administrador/incidencias/asignaciones' },
   { label: 'Historial', icon: 'schedule', route: '/administrador/incidencias/historial' },
 ];
+
+export const PORTERIA_INCIDENCIAS_ACTIONS: NavItem[] = ADMIN_INCIDENCIAS_ACTIONS.map((item) => ({
+  ...item,
+  route: item.route.replace('/administrador/', '/seguridad/'),
+}));

@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
 import pe.com.promantenimineto.entity.IncidenciaEntity;
+import pe.com.promantenimineto.dto.IncidenciaGestionDto;
 
 public interface IncidenciaService {
 
@@ -27,6 +28,10 @@ public interface IncidenciaService {
 	IncidenciaEntity addWithEvidencias( IncidenciaEntity obj, List<MultipartFile> archivos );
 	
 	IncidenciaEntity clasificar(IncidenciaEntity obj, Long id);
+
+	List<IncidenciaGestionDto> listarGestion();
+
+	IncidenciaGestionDto clasificarDesdeGestion(IncidenciaEntity obj, Long id);
 	
 	IncidenciaEntity aceptar(Long id);
 	

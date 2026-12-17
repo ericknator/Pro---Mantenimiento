@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import pe.com.promantenimineto.entity.IncidenciaEntity;
+import pe.com.promantenimineto.dto.IncidenciaGestionDto;
 import pe.com.promantenimineto.service.IncidenciaService;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.core.JacksonException;
@@ -40,6 +41,16 @@ public class IncidenciaRestController {
 	@GetMapping("/custom")
 	public List<IncidenciaEntity> findAllCustom() {
 		return servicio.findAllCustom();
+	}
+
+	@GetMapping("/gestion")
+	public List<IncidenciaGestionDto> listarGestion() {
+		return servicio.listarGestion();
+	}
+
+	@PutMapping("/gestion/{id}/clasificacion")
+	public IncidenciaGestionDto clasificarDesdeGestion(@RequestBody IncidenciaEntity obj, @PathVariable Long id) {
+		return servicio.clasificarDesdeGestion(obj, id);
 	}
 
 	@GetMapping("/{id}")

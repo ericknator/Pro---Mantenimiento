@@ -2,8 +2,12 @@ package pe.com.promantenimineto.repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -13,6 +17,13 @@ public interface IncidenciaRepository extends JpaRepository<IncidenciaEntity, Lo
 
     @Query("select d from IncidenciaEntity d")
     List<IncidenciaEntity> findAllCustom();
+
+    @EntityGraph(attributePaths = {"categoria", "prioridad", "estado", "solicitante", "responsableActual", "activo"})
+    List<IncidenciaEntity> findAllByOrderByFechaReporteDesc();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM IncidenciaEntity i WHERE i.id = :id")
+    Optional<IncidenciaEntity> findParaAsignacion(@Param("id") Long id);
     
     @Query(value = """
     	    SELECT COALESCE(
