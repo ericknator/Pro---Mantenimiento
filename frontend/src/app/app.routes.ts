@@ -4,7 +4,8 @@ import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
 import { MainLayoutComponent } from './layout/main-layout/main-layout.component';
 import { AdminLayoutComponent } from './features/administrador/admin-layout/admin-layout.component';
 import { ADMIN_MANTENIMIENTO_ACTIONS, ADMIN_NAV_ITEMS } from './core/data/admin-navigation.data';
-import { ADMIN_INCIDENCIAS_ACTIONS } from './core/data/admin-incidencias.data';
+import { ADMIN_INCIDENCIAS_ACTIONS, PORTERIA_INCIDENCIAS_ACTIONS } from './core/data/admin-incidencias.data';
+import { IncidenciasAdminService } from './core/services/incidencias-admin.service';
 import { ADMIN_ALERTAS_ACTIONS } from './core/data/admin-alertas.data';
 
 const modulosPendientes: Route[] = [...NAV_ITEMS, NOTIFICACIONES_ITEM, ...MANTENIMIENTO_ACTIONS]
@@ -47,6 +48,25 @@ const adminPendientes: Route[] = [
   loadComponent: () =>
     import('./features/administrador/pendiente/admin-pendiente.component').then((m) => m.AdminPendienteComponent),
 }));
+
+const estadoInicialPorteria: Record<string, string> = {
+  'en-atencion': 'En atención',
+  solucionadas: 'Solucionada',
+  asignaciones: 'Asignada',
+  historial: 'Cerrada',
+};
+
+const listasIncidenciasPorteria: Route[] = PORTERIA_INCIDENCIAS_ACTIONS.map(({ route, label }) => {
+  const path = route.replace('/seguridad/incidencias/', '');
+  return {
+    path,
+    title: label,
+    data: { fondo: 'edificio', titulo: label, vista: path, estadoInicial: estadoInicialPorteria[path] },
+    loadComponent: path === 'pendientes'
+      ? () => import('./features/administrador/incidencias/pendientes/pendientes.component').then((m) => m.PendientesComponent)
+      : () => import('./features/administrador/incidencias/todas/todas.component').then((m) => m.TodasComponent),
+  };
+});
 
 export const routes: Routes = [
   {
@@ -267,6 +287,29 @@ export const routes: Routes = [
         data: { roles: ['seguridad'], menu: 'rail', fondo: 'terraza' },
         loadComponent: () =>
           import('./features/seguridad/visitas/validar-visita.component').then((m) => m.ValidarVisitaComponent),
+      },
+      {
+        path: 'seguridad/incidencias',
+        canActivate: [roleGuard],
+        data: { roles: ['seguridad'], gestionPorteria: true, fondo: 'edificio' },
+        providers: [IncidenciasAdminService],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            title: 'Incidencias de portería',
+            loadComponent: () =>
+              import('./features/administrador/incidencias/incidencias-hub.component').then((m) => m.IncidenciasHubComponent),
+          },
+          {
+            path: 'detalle/:id',
+            title: 'Detalle de la incidencia',
+            data: { menu: 'rail', fondo: 'terraza' },
+            loadComponent: () => import('./features/administrador/incidencias/detalle/detalle-admin.component')
+              .then((m) => m.DetalleAdminComponent),
+          },
+          ...listasIncidenciasPorteria,
+        ],
       },
       {
         path: 'incidencias',

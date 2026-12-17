@@ -14,7 +14,11 @@ const Module = require('node:module'), original = Module._load;
 const firebase = { currentUser: { getIdToken: async () => 'token-controlado' } };
 let AuthService, AvisosIncidenciasService, AvisosIncidenciasComponent, AppComponent, IncidenciasAdminService, AvisosAlertasInternasService;
 try {
-  Module._load = function (name, ...args) { return name === './firebase.config' ? { auth: firebase } : original.call(this, name, ...args); };
+  Module._load = function (name, ...args) {
+    if (name === './firebase.config') return { auth: firebase };
+    const exports = original.call(this, name, ...args);
+    return name === 'firebase/auth' ? { ...exports, getAuth: () => firebase } : exports;
+  };
   ({ AuthService } = load('core/services/auth.service'));
   ({ AvisosIncidenciasService } = load('core/services/avisos-incidencias.service'));
   ({ AvisosAlertasInternasService } = load('core/services/avisos-alertas-internas.service'));
@@ -24,6 +28,7 @@ try {
 } finally { Module._load = original; }
 const { leerEstadosParaAvisos, SeguimientoAvisosIncidencias } = load('shared/incidencias/seguimiento-avisos');
 const { API_BASE_URL } = load('core/config/api.config');
+const { NAV_ITEMS, resolverNavegacionPorRol } = load('core/data/navigation.data');
 const { PanelAvisosService } = load('core/services/panel-avisos.service');
 const { SeguimientoIncidenciasUiService } = load('core/services/seguimiento-incidencias-ui.service');
 const cerrar = [];
@@ -31,6 +36,31 @@ afterEach(() => { cerrar.splice(0).forEach(fn => fn()); firebase.currentUser = {
 const perfil = (id = '1', rol = 'administrador') => ({ id, rol, nombre: 'Admin Prueba', correo: 'admin@example.test', unidad: '' });
 const incidencia = (estado = 'ASIGNADA', id = 1, cambios = {}) => ({ id, codigo: `INC-${id}`, estado: { codigo: estado },
   responsableActual: { id: 4, nombres: 'Ana', apellidos: 'Pérez' }, ...cambios });
+
+test('Portería entra a su bandeja de gestión y recupera la asignación que confirma el servidor', async () => {
+  const enlaces = rol => resolverNavegacionPorRol(NAV_ITEMS, rol).find(i => i.label === 'Incidencias').route;
+  assert.equal(enlaces('seguridad'), '/seguridad/incidencias');
+  assert.equal(enlaces('residente'), '/incidencias');
+
+  const llamadas = [];
+  const http = {
+    get: (url, opts) => { llamadas.push({ url, opts }); return of([incidencia('REPORTADA', 7)]); },
+    put: (url, body, opts) => { llamadas.push({ url, body, opts }); return of(incidencia('ASIGNADA', 7)); },
+  };
+  const injector = createEnvironmentInjector([{ provide: HttpClient, useValue: http }]);
+  cerrar.push(() => injector.destroy());
+  const s = runInInjectionContext(injector, () => new IncidenciasAdminService());
+  await s.cargar(true);
+  assert.equal(s.incidencias()[0].estadoCodigo, 'REPORTADA');
+  await s.clasificar('7', 1, 2, 4, true);
+  assert.equal(s.incidencias()[0].estadoCodigo, 'ASIGNADA');
+  assert.equal(llamadas[0].url, `${API_BASE_URL}/incidencia/gestion`);
+  assert.equal(llamadas[1].url, `${API_BASE_URL}/incidencia/gestion/7/clasificacion`);
+  assert.deepEqual(llamadas[1].body, { categoria: { id: 1 }, prioridad: { id: 2 }, responsableActual: { id: 4 } });
+  assert.equal(llamadas[1].opts.headers.get('Authorization'), 'Bearer token-controlado');
+  await s.cargar();
+  assert.equal(llamadas[2].url, `${API_BASE_URL}/incidencia`);
+});
 const leer = datos => leerEstadosParaAvisos(datos);
 const diferido = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
 const esperar = () => new Promise(setImmediate);

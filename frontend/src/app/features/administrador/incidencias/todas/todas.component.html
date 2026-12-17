@@ -1,12 +1,12 @@
 <app-page-hero
   [eyebrow]="eyebrow"
-  title="Consultar incidencias"
+  [title]="titulo"
   [subtitle]="
     cargando()
       ? 'Cargando incidencias…'
       : 'Vista general · ' + items().length + ' incidencias registradas en el condominio.'
   "
-  backLink="/administrador/incidencias"
+  [backLink]="baseIncidencias"
   backLabel="VOLVER A INCIDENCIAS"
 />
 
@@ -18,6 +18,7 @@
     </div>
 
     <div class="filtros-toolbar">
+      <button type="button" class="btn-limpiar" (click)="actualizar()" [disabled]="cargando()">Actualizar</button>
       <div class="select-wrapper">
         <label for="filtro-estado">Estado:</label>
         <select
@@ -57,6 +58,17 @@
         </select>
       </div>
 
+      @if (vista === 'por-categoria') {
+        <div class="select-wrapper">
+          <label for="filtro-categoria">Categoría:</label>
+          <select id="filtro-categoria" [ngModel]="filtroCategoria()" (ngModelChange)="filtroCategoria.set($event)">
+            @for (opc of categoriasDisponibles(); track opc) {
+              <option [value]="opc">{{ opc }}</option>
+            }
+          </select>
+        </div>
+      }
+
       @if (hayFiltrosActivos()) {
         <button type="button" class="btn-limpiar" (click)="limpiarFiltros()">
           Limpiar filtros
@@ -77,18 +89,21 @@
       <a
         class="incidencia-item"
         [class.incidencia-item--alta]="esPrioridadAlta(i.prioridad)"
-        [routerLink]="['/administrador/incidencias/clasificar', i.id]"
+        [routerLink]="[baseIncidencias, 'detalle', i.id]"
       >
         <div class="incidencia-info">
           <strong class="incidencia-titulo">{{ i.descripcion }}</strong>
           <small class="incidencia-subtexto">
             {{ i.codigo }} · {{ i.ubicacion }} · {{ i.categoria }}
           </small>
+          @if (vista === 'asignaciones') {
+            <small class="incidencia-subtexto">Responsable: {{ i.responsable }}</small>
+          }
         </div>
 
         <div class="incidencia-meta">
           <span class="badge-estado" [ngClass]="claseBadgeEstado(i.estado)">
-            {{ i.estado?.toUpperCase() }}
+            {{ i.estado.toUpperCase() }}
           </span>
           <span class="prioridad-texto">
             Prioridad: {{ i.prioridad || 'Sin asignar' }}
