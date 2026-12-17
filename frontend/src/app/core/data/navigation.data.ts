@@ -15,6 +15,9 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Mi perfil', icon: 'person', route: '/modulo/mi-perfil' },
 ];
 
+export const MODULOS_PORTERIA = ['comunicados', 'paquetes', 'reservas', 'emergencia'] as const;
+const MODULOS_OCULTOS_PORTERIA = new Set(['/modulo/finanzas', '/modulo/mi-edificio']);
+
 export const NOTIFICACIONES_ITEM: NavItem = {
   label: 'Notificaciones',
   icon: 'notifications',
@@ -69,12 +72,18 @@ export function resolverNavegacionPorRol(
   items: NavItem[],
   rol?: string
 ): NavItem[] {
-  return items.map((item) => {
-    if (item.route === '/incidencias' && rol === 'seguridad') {
-      return { ...item, route: '/seguridad/incidencias' };
-    }
-    if (item.route === '/modulo/visitas' && rol === 'seguridad') {
-      return { ...item, label: 'Control de visitas', route: '/seguridad/visitas' };
+  const visibles = rol === 'seguridad'
+    ? items.filter((item) => !MODULOS_OCULTOS_PORTERIA.has(item.route))
+    : items;
+
+  return visibles.map((item) => {
+    if (rol === 'seguridad') {
+      if (item.route === '/incidencias') return { ...item, route: '/seguridad/incidencias' };
+      if (item.route === '/modulo/visitas') {
+        return { ...item, label: 'Control de visitas', route: '/seguridad/visitas' };
+      }
+      const modulo = MODULOS_PORTERIA.find((clave) => item.route === `/modulo/${clave}`);
+      if (modulo) return { ...item, route: `/seguridad/${modulo}` };
     }
     if (item.route === '/modulo/alertas') {
       if (rol === 'seguridad') {

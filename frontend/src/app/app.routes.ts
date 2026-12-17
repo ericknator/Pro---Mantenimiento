@@ -1,5 +1,5 @@
 import { Route, Routes } from '@angular/router';
-import { NAV_ITEMS, NOTIFICACIONES_ITEM, MANTENIMIENTO_ACTIONS } from './core/data/navigation.data';
+import { NAV_ITEMS, NOTIFICACIONES_ITEM, MANTENIMIENTO_ACTIONS, MODULOS_PORTERIA } from './core/data/navigation.data';
 import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
 import { MainLayoutComponent } from './layout/main-layout/main-layout.component';
 import { AdminLayoutComponent } from './features/administrador/admin-layout/admin-layout.component';
@@ -21,6 +21,14 @@ const modulosPendientes: Route[] = [...NAV_ITEMS, NOTIFICACIONES_ITEM, ...MANTEN
     data: { titulo: i.label, fondo: 'edificio' },
     loadComponent: () => import('./features/placeholder/placeholder.component').then((m) => m.PlaceholderComponent),
   }));
+
+const modulosPorteria: Route[] = MODULOS_PORTERIA.map((modulo) => ({
+  path: `seguridad/${modulo}`,
+  title: NAV_ITEMS.find((item) => item.route === `/modulo/${modulo}`)?.label,
+  canActivate: [roleGuard],
+  data: { roles: ['seguridad'], fondo: 'terraza', modulo },
+  loadComponent: () => import('./features/seguridad/modulos/modulo-porteria.component').then((m) => m.ModuloPorteriaComponent),
+}));
 
 const adminPendientes: Route[] = [
   ...ADMIN_NAV_ITEMS.filter((i) => !['/administrador/dashboard', '/administrador/mantenimiento', '/administrador/incidencias', '/administrador/alertas', '/administrador/residentes', '/administrador/visitas'].includes(i.route)).map((i) => ({
@@ -482,6 +490,7 @@ export const routes: Routes = [
             (m) => m.CodigoAccesoVisitaComponent
           ),
       },
+      ...modulosPorteria,
       ...modulosPendientes,
     ],
   },

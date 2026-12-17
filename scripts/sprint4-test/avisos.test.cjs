@@ -37,6 +37,19 @@ const perfil = (id = '1', rol = 'administrador') => ({ id, rol, nombre: 'Admin P
 const incidencia = (estado = 'ASIGNADA', id = 1, cambios = {}) => ({ id, codigo: `INC-${id}`, estado: { codigo: estado },
   responsableActual: { id: 4, nombres: 'Ana', apellidos: 'Pérez' }, ...cambios });
 
+test('Portería oculta Finanzas y Mi edificio y conserva el resto de los accesos', () => {
+  const modulos = ['comunicados', 'paquetes', 'reservas', 'emergencia'];
+  const rutas = rol => resolverNavegacionPorRol(NAV_ITEMS, rol).map(item => item.route);
+  assert.ok(!rutas('seguridad').includes('/modulo/finanzas'));
+  assert.ok(!rutas('seguridad').includes('/modulo/mi-edificio'));
+  for (const modulo of modulos) {
+    assert.ok(rutas('seguridad').includes('/seguridad/' + modulo));
+    assert.ok(rutas('residente').includes('/modulo/' + modulo));
+  }
+  assert.ok(rutas('residente').includes('/modulo/finanzas'));
+  assert.ok(rutas('residente').includes('/modulo/mi-edificio'));
+});
+
 test('Portería entra a su bandeja de gestión y recupera la asignación que confirma el servidor', async () => {
   const enlaces = rol => resolverNavegacionPorRol(NAV_ITEMS, rol).find(i => i.label === 'Incidencias').route;
   assert.equal(enlaces('seguridad'), '/seguridad/incidencias');

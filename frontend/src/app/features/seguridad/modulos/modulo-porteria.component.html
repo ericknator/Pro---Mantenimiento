@@ -1,0 +1,39 @@
+<app-page-hero [title]="vista.titulo" [subtitle]="vista.subtitulo" tone="dark"
+  backLink="/seguridad/inicio" backLabel="Inicio de Portería" />
+
+<section class="panel modulo" [class.modulo--emergencia]="emergencia" aria-labelledby="titulo-modulo">
+  <header class="introduccion">
+    <span class="material-symbols-rounded icono-principal" aria-hidden="true">{{ vista.icono }}</span>
+    <div>
+      <h2 id="titulo-modulo">{{ vista.encabezado }}</h2>
+      <p>{{ vista.descripcion }}</p>
+    </div>
+  </header>
+
+  <ul class="tarjetas">
+    @for (tarjeta of vista.tarjetas; track tarjeta.titulo) {
+      <li class="tarjeta">
+        <span class="material-symbols-rounded icono" aria-hidden="true">{{ tarjeta.icono }}</span>
+        <h3>{{ tarjeta.titulo }}</h3>
+        <p>{{ tarjeta.texto }}</p>
+        @if (tarjeta.telefono; as telefono) {
+          <a class="llamada" [href]="'tel:' + telefono"
+            [attr.aria-label]="'Llamar a ' + tarjeta.titulo + ' al ' + telefono">
+            <span class="material-symbols-rounded" aria-hidden="true">call</span>
+            {{ telefono }}
+          </a>
+        }
+      </li>
+    }
+  </ul>
+
+  <footer class="acciones">
+    <a class="acceso" [routerLink]="vista.acceso.ruta">
+      {{ vista.acceso.label }}
+      <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+    </a>
+    @if (vista.fuente) {
+      <a class="fuente" [href]="vista.fuente">Directorio oficial de emergencias</a>
+    }
+  </footer>
+</section>
