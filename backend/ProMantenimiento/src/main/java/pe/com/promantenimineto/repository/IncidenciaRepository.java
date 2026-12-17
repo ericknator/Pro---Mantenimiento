@@ -51,5 +51,60 @@ public interface IncidenciaRepository extends JpaRepository<IncidenciaEntity, Lo
     	    @Param("fechaInicio") LocalDateTime fechaInicio,
     	    @Param("fechaFin") LocalDateTime fechaFin
     	);
+    
+    
+ // Incidencias abiertas: estados que no son finales
+    @Query("""
+        SELECT COUNT(i)
+        FROM IncidenciaEntity i
+        WHERE i.estado.esEstadoFinal = false
+        """)
+    Long contarIncidenciasAbiertas();
+
+
+    // Incidencias críticas
+    @Query("""
+        SELECT COUNT(i)
+        FROM IncidenciaEntity i
+        WHERE i.prioridad.codigo = 'CRITICA'
+        """)
+    Long contarIncidenciasCriticas();
+
+
+    // Incidencias en atención
+    @Query("""
+        SELECT COUNT(i)
+        FROM IncidenciaEntity i
+        WHERE i.estado.codigo = 'EN_ATENCION'
+        """)
+    Long contarIncidenciasEnAtencion();
+
+
+    // Total de incidencias reportadas durante el periodo
+    @Query("""
+        SELECT COUNT(i)
+        FROM IncidenciaEntity i
+        WHERE i.fechaReporte >= :fechaInicio
+          AND i.fechaReporte < :fechaFin
+        """)
+    Long contarIncidenciasPeriodo(
+        @Param("fechaInicio") LocalDateTime fechaInicio,
+        @Param("fechaFin") LocalDateTime fechaFin
+    );
+
+
+    // Cantidad de incidencias agrupadas por categoría durante el periodo
+    @Query("""
+        SELECT i.categoria.nombre, COUNT(i)
+        FROM IncidenciaEntity i
+        WHERE i.fechaReporte >= :fechaInicio
+          AND i.fechaReporte < :fechaFin
+        GROUP BY i.categoria.nombre
+        ORDER BY COUNT(i) DESC
+        """)
+    List<Object[]> obtenerIncidenciasPorCategoria(
+        @Param("fechaInicio") LocalDateTime fechaInicio,
+        @Param("fechaFin") LocalDateTime fechaFin
+    );
 
 }
