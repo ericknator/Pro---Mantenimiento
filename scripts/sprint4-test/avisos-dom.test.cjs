@@ -46,7 +46,10 @@ async function configurar(componente, consultar, usuario = signal(cuenta), inter
       { provide: IncidenciasAdminService, useValue: { incidencias: signal([]) } }] });
   await TestBed.compileComponents();
   const fixture = TestBed.createComponent(componente);
-  if (componente === AvisosIncidenciasComponent) fixture.componentRef.setInput('perfilId', '1');
+  if (componente === AvisosIncidenciasComponent) {
+    fixture.componentRef.setInput('perfilId', usuario()?.id);
+    fixture.componentRef.setInput('perfilRol', usuario()?.rol);
+  }
   fixture.detectChanges();
   return fixture;
 }
@@ -88,7 +91,7 @@ test('La raíz carga el seguimiento diferido al identificar al administrador y l
   assert.equal(fixture.nativeElement.querySelector('app-avisos-incidencias'), null);
 });
 
-test('La cabecera reserva el acceso al administrador y refleja el panel y los errores de consulta', async () => {
+test('La cabecera refleja el panel y los errores de consulta para los roles autorizados', async () => {
   const usuario = signal(cuenta);
   const fixture = await configurar(HeaderComponent, async () => [], usuario);
   const ui = TestBed.inject(SeguimientoIncidenciasUiService);
@@ -104,21 +107,30 @@ test('La cabecera reserva el acceso al administrador y refleja el panel y los er
 });
 
 const alertaReal = (estado = 'EMITIDA', id = 17) => ({ id, estado: { codigo: estado, nombre: estado }, tipoAlerta: { nombre: 'Filtración' }, ubicacion: 'Pasillo de la torre 1', descripcion: '<script>alert(1)</script>', fechaEmision: '2026-12-15T20:00:00', residente: { nombres: 'Rosa' } });
-test('La raíz y la campana muestran al portero una alerta pendiente del primer ingreso sin marcarla recibida', async () => {
+test('Portería puede alternar entre seguimiento técnico y alertas internas', async () => {
   const usuario = signal({ id: '4', rol: 'seguridad' }); let consultas = 0;
-  const fixture = await configurar(AppComponent, async () => { throw Error('Portería no consulta incidencias administrativas'); }, usuario,
+  const fixture = await configurar(AppComponent, async () => leerEstadosParaAvisos([fila('SOLUCIONADA')]), usuario,
     async () => { consultas++; return leerAvisosAlertasInternas([alertaReal()]); });
   await fixture.whenStable(); fixture.detectChanges();
-  assert.equal(consultas, 1); assert.equal(fixture.nativeElement.querySelector('app-avisos-incidencias'), null);
+  assert.equal(consultas, 1); assert.ok(fixture.nativeElement.querySelector('app-avisos-incidencias'));
   const panel = fixture.nativeElement.querySelector('#avisos-alertas-internas'); assert.ok(panel);
   assert.ok(panel.textContent.includes('Filtración')); assert.ok(panel.textContent.includes('Pasillo de la torre 1')); assert.ok(panel.textContent.includes('Sin recepción'));
   assert.equal(panel.querySelector('script'), null); assert.ok(panel.textContent.includes('<script>'));
   const cabecera = TestBed.createComponent(HeaderComponent); cabecera.detectChanges();
   const campana = cabecera.nativeElement.querySelector('button.bell--alertas'); assert.ok(campana); assert.equal(campana.querySelector('.alertas__cantidad').textContent.trim(), '1');
-  campana.click(); fixture.detectChanges(); assert.equal(fixture.nativeElement.querySelector('#avisos-alertas-internas'), null);
+  const seguimiento = cabecera.nativeElement.querySelector('button.seguimiento'); assert.ok(seguimiento);
+  assert.equal(seguimiento.querySelector('.seguimiento__cantidad').textContent.trim(), '1');
+  seguimiento.click(); fixture.detectChanges();
+  assert.ok(fixture.nativeElement.querySelector('#seguimiento-incidencias').textContent.includes('Solución registrada'));
+  assert.equal(fixture.nativeElement.querySelector('#avisos-alertas-internas'), null);
+  campana.click(); fixture.detectChanges();
+  assert.ok(fixture.nativeElement.querySelector('#avisos-alertas-internas'));
+  assert.equal(fixture.nativeElement.querySelector('#seguimiento-incidencias'), null);
   assert.equal(TestBed.inject(AvisosAlertasInternasUiService).pendientes(), 1);
   usuario.set({ id: '5', rol: 'residente' }); fixture.detectChanges(); await fixture.whenStable();
-  assert.equal(fixture.nativeElement.querySelector('app-avisos-alertas-internas'), null); assert.equal(TestBed.inject(AvisosAlertasInternasUiService).total(), null);
+  assert.equal(fixture.nativeElement.querySelector('app-avisos-alertas-internas'), null);
+  assert.equal(fixture.nativeElement.querySelector('app-avisos-incidencias'), null);
+  assert.equal(TestBed.inject(AvisosAlertasInternasUiService).total(), null);
 });
 test('Administración puede leer el detalle de una alerta sin controles de confirmación o atención', async () => {
   const usuario = signal(cuenta); let consultas = 0;

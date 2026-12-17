@@ -101,6 +101,7 @@ class IncidenciaGestionTest {
         var resultado = servicio.clasificarDesdeGestion(solicitud(), 7L);
 
         assertEquals("ASIGNADA", resultado.estado().codigo());
+        assertEquals(tecnico.getId(), resultado.responsableActual().id());
         assertSame(tecnico, incidencia.getResponsableActual());
         var asignacion = ArgumentCaptor.forClass(AsignacionIncidenciaEntity.class);
         verify(asignacionRepositorio).save(asignacion.capture());

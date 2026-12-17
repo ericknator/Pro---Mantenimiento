@@ -1,8 +1,8 @@
 <router-outlet />
-@defer (when usuario()?.rol === 'administrador') {
+@defer (when usuario()?.rol === 'administrador' || usuario()?.rol === 'seguridad') {
   @if (usuario(); as cuenta) {
-    @if (cuenta.rol === 'administrador') {
-      <app-avisos-incidencias [perfilId]="cuenta.id" />
+    @if (cuenta.rol === 'administrador' || cuenta.rol === 'seguridad') {
+      <app-avisos-incidencias [perfilId]="cuenta.id" [perfilRol]="cuenta.rol" />
     }
   }
 }

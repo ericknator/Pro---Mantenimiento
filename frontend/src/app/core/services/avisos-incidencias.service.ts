@@ -14,9 +14,17 @@ export class AvisosIncidenciasService {
   async consultar(): Promise<EstadoParaAviso[]> {
     const perfil = this.sesion.usuario();
     const usuario = auth.currentUser;
-    if (perfil?.rol !== 'administrador' || !usuario) throw new Error('No hay una sesión administrativa válida.');
-    const headers = new HttpHeaders({ Authorization: `Bearer ${await usuario.getIdToken()}` });
-    const datos = await firstValueFrom(this.http.get<unknown>(`${API_BASE_URL}/incidencia`, { headers }).pipe(timeout(15000)));
+    if ((perfil?.rol !== 'administrador' && perfil?.rol !== 'seguridad') || !usuario) {
+      throw new Error('No hay una sesión autorizada.');
+    }
+    const token = await usuario.getIdToken();
+    const actual = this.sesion.usuario();
+    if (actual?.id !== perfil.id || actual?.rol !== perfil.rol || auth.currentUser?.uid !== usuario.uid) {
+      throw new Error('La sesión cambió.');
+    }
+    const ruta = perfil.rol === 'seguridad' ? '/incidencia/gestion' : '/incidencia';
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    const datos = await firstValueFrom(this.http.get<unknown>(`${API_BASE_URL}${ruta}`, { headers }).pipe(timeout(15000)));
     return leerEstadosParaAvisos(datos);
   }
 }

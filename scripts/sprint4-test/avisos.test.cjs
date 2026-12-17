@@ -82,6 +82,7 @@ function pantalla(consultar = async () => [], cuenta = perfil(), opciones = {}) 
     { provide: Router, useValue: { navigate: async ruta => { navegaciones.push(ruta); return opciones.navegacion ?? true; } } }]);
   const c = runInInjectionContext(injector, () => new AvisosIncidenciasComponent());
   c.perfilId = cuenta?.id ?? '1';
+  c.perfilRol = cuenta?.rol ?? 'administrador';
   cerrar.push(() => { c.ngOnDestroy(); injector.destroy(); });
   return { c, usuario, documento, listeners, cache, navegaciones };
 }
@@ -145,14 +146,18 @@ test('Datos inválidos o duplicados no se interpretan como ausencia de incidenci
   const r = leer([incidencia('EN_ATENCION', 1, { responsableActual: null })])[0];
   assert.equal(r.responsableId, null); assert.equal(r.responsable, '');
 });
-test('La consulta administrativa utiliza únicamente GET de incidencias con Bearer', async () => {
-  const { s, llamadas } = servicio('administrador', () => of([incidencia()]));
-  assert.equal((await s.consultar()).length, 1);
-  assert.equal(llamadas.length, 1); assert.equal(llamadas[0].url, API_BASE_URL + '/incidencia');
-  assert.equal(llamadas[0].opts.headers.get('Authorization'), 'Bearer token-controlado');
+test('El seguimiento consulta con Bearer la bandeja correspondiente a cada rol', async () => {
+  for (const [rol, ruta] of [['administrador', '/incidencia'], ['seguridad', '/incidencia/gestion']]) {
+    const { s, llamadas } = servicio(rol, () => of([incidencia()]));
+    const [estado] = await s.consultar();
+    assert.equal(estado.responsableId, 4);
+    assert.equal(llamadas.length, 1);
+    assert.equal(llamadas[0].url, API_BASE_URL + ruta);
+    assert.equal(llamadas[0].opts.headers.get('Authorization'), 'Bearer token-controlado');
+  }
 });
 test('Otras cuentas y la sesión sin Firebase no disparan peticiones', async () => {
-  for (const rol of ['residente', 'mantenimiento', 'seguridad']) {
+  for (const rol of ['residente', 'mantenimiento']) {
     const { s, llamadas } = servicio(rol); await assert.rejects(s.consultar()); assert.equal(llamadas.length, 0);
   }
   firebase.currentUser = null; const { s, llamadas } = servicio(); await assert.rejects(s.consultar()); assert.equal(llamadas.length, 0);
@@ -204,7 +209,7 @@ test('Cambiar de administrador reinicia la referencia y descarta una respuesta d
   const pendiente = p.c.consultar(); p.usuario.set(perfil('2')); p.c.perfilId = '2'; p.c.ngOnChanges(); await esperar();
   viejo.resolve(leer([incidencia('SOLUCIONADA')])); await pendiente; assert.deepEqual(p.c.avisos(), []);
 });
-test('Perder el rol administrativo limpia los avisos y no vuelve a consultar', async () => {
+test('Cambiar a un rol sin permiso limpia los avisos y detiene el sondeo', async () => {
   let datos = [incidencia()], llamadas = 0;
   const p = pantalla(async () => { llamadas++; return leer(datos); }); await p.c.consultar();
   datos = [incidencia('EN_ATENCION')]; await p.c.consultar(); assert.equal(p.c.avisos().length, 1);
@@ -222,7 +227,7 @@ test('Un conjunto grande conserva los avisos y permite desplegar más de tres si
   assert.equal(c.avisos().length, 5); assert.equal(c.visibles().length, 3); c.mostrarTodos.set(true); assert.equal(c.visibles().length, 5);
   assert.ok(c.anuncio().includes('Atención iniciada'));
 });
-test('La aplicación usa la cuenta reactiva para delimitar el componente administrativo global', () => {
+test('La aplicación usa la cuenta reactiva para delimitar el seguimiento global', () => {
   const usuario = signal(perfil());
   const injector = createEnvironmentInjector([{ provide: AuthService, useValue: { usuario } }]); cerrar.push(() => injector.destroy());
   const app = runInInjectionContext(injector, () => new AppComponent()); assert.equal(app.usuario().rol, 'administrador');
@@ -236,6 +241,24 @@ test('Ver incidencia recupera el detalle antes de navegar y actualiza la vista a
   await p.c.abrir(p.c.avisos()[0]);
   assert.equal(p.cache()[0].estadoCodigo, 'EN_ATENCION'); assert.equal(p.cache()[1].estadoCodigo, 'REPORTADA');
   assert.deepEqual(p.navegaciones, [['/administrador/incidencias/detalle', 1]]); assert.equal(p.c.avisos().length, 0);
+});
+test('Portería recibe cambios y abre el detalle desde su propia bandeja', async () => {
+  let estado = 'ASIGNADA';
+  const p = pantalla(async () => leer([incidencia(estado)]), perfil('4', 'seguridad'), {
+    detalle: async () => assert.fail('Portería debe cargar el detalle desde su bandeja'),
+  });
+  await p.c.consultar();
+  estado = 'EN_ATENCION';
+  await p.c.consultar();
+  assert.equal(p.c.panelAbierto(), true);
+  assert.equal(p.c.avisos()[0].responsable, 'Ana Pérez');
+  estado = 'SOLUCIONADA';
+  await p.c.consultar();
+  assert.equal(p.c.titulo(p.c.avisos()[0]), 'Solución registrada');
+  await p.c.abrir(p.c.avisos()[0]);
+  assert.deepEqual(p.navegaciones, [['/seguridad/incidencias/detalle', 1]]);
+  assert.deepEqual(p.cache(), []);
+  assert.equal(p.c.panelAbierto(), false);
 });
 test('Una incidencia nueva se incorpora al detalle; un fallo no descarta el aviso ni navega', async () => {
   let datos = []; let falla = true;
