@@ -4,7 +4,7 @@ const { createRequire } = require('node:module');
 const { join } = require('node:path');
 const qa = createRequire(join(process.env.SPRINT4_INTEGRACION_QA_OUTDIR, 'entry.cjs'));
 qa('@angular/compiler');
-const { createEnvironmentInjector, runInInjectionContext } = qa('@angular/core');
+const { createEnvironmentInjector, runInInjectionContext, signal } = qa('@angular/core');
 const { HttpClient, HttpErrorResponse } = qa('@angular/common/http');
 const { ActivatedRoute, Router } = qa('@angular/router');
 const { FormBuilder } = qa('@angular/forms');
@@ -247,19 +247,35 @@ test('PMS-317: actualizar la bandeja refresca el historial de la misma alerta', 
   await c.cargarBandeja(); assert.equal(c.revisionHistorial(), 1);
   assert.equal(c.alertaSeleccionada().estado.codigo, 'RECIBIDA');
 });
-test('PMS-317: no anuncia persistencia ni crea una actuación mientras falta el contrato de registro', () => {
-  let peticiones = 0;
+test('PMS-317: Portería guarda una acción sin avanzar el estado, con descripción y respuesta verificadas', async () => {
+  const peticiones = [];
+  const usuario = signal({ nombre: 'Usuario controlado', rol: 'seguridad' });
   const injector = createEnvironmentInjector([PanelAvisosService, AvisosAlertasInternasUiService,
-    { provide: AlertasInternasService, useValue: { actualizarEstado: () => { peticiones++; } } },
-    { provide: AuthService, useValue: { usuario: () => ({ nombre: 'Usuario controlado' }) } },
+    { provide: AlertasInternasService, useValue: {
+      registrarAccion: async (...args) => { peticiones.push(args); return { id: 8, alerta: { id: 7 } }; },
+      actualizarEstado: () => assert.fail('Guardar una acción no debe avanzar el estado'),
+    } },
+    { provide: AuthService, useValue: { usuario } },
     { provide: ActivatedRoute, useValue: {} }, { provide: Router, useValue: {} },
   ]);
   disposables.push(() => injector.destroy());
   const c = runInInjectionContext(injector, () => new BandejaAlertasComponent());
   c.alertaSeleccionada.set({ id: 7, estado: { codigo: 'EN_ATENCION' } });
-  c.descripcionAccion.set('Se realizó inspección'); c.fechaHoraAccion.set('2026-12-13T10:00');
-  assert.equal(c.registroAccionesDisponible, false); c.guardarAccion();
-  assert.equal(c.bannerAccionExito(), null); assert.equal(typeof c.consultaHistorial, 'function'); assert.ok(c.errorAccion()); assert.equal(peticiones, 0);
+  c.abrirRegistroAccion(); c.descripcionAccion.set('    '); c.fechaHoraAccion.set('2026-12-13T10:00');
+  await c.guardarAccion();
+  assert.equal(peticiones.length, 0);
+  assert.equal(c.descripcionInvalida(), true);
+  c.descripcionAccion.set(' Se realizó inspección ');
+  const pendiente = c.guardarAccion();
+  await c.guardarAccion();
+  await pendiente;
+  assert.deepEqual(peticiones, [[7, { tipo: 'Verificación en el lugar', descripcion: 'Se realizó inspección', fechaAccion: '2026-12-13T10:00:00' }]]);
+  assert.equal(c.bannerAccionExito(), 'Acción #8 registrada.');
+  assert.equal(c.alertaSeleccionada().estado.codigo, 'EN_ATENCION');
+  usuario.set({ nombre: 'Administrador controlado', rol: 'administrador' });
+  c.descripcionAccion.set('No enviar');
+  await c.guardarAccion();
+  assert.equal(peticiones.length, 1);
 });
 
 function reporte(opciones = {}) {

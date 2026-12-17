@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -9,6 +9,8 @@ import {
   AlertasInternasService,
 } from '../../core/services/alertas-internas.service';
 import { AuthService } from '../../core/services/auth.service';
+import { idAlertaValido } from '../../shared/alertas/historial-actuaciones';
+import { normalizarFechaHoraCivil } from '../../shared/visitas/validacion-autorizacion';
 import { HistorialActuacionesComponent } from '../../shared/alertas/historial-actuaciones.component';
 import { AvisosAlertasInternasUiService } from '../../core/services/avisos-alertas-internas-ui.service';
 
@@ -28,6 +30,8 @@ export class BandejaAlertasComponent implements OnInit {
   readonly puedeGestionar = computed(() => this.authService.usuario()?.rol === 'seguridad');
   readonly rutaInicio = computed(() => this.puedeGestionar() ? '/seguridad/inicio' : '/administrador/dashboard');
   private recargaPendiente = false;
+  private destruida = false;
+  private readonly historial = viewChild(HistorialActuacionesComponent);
 
   readonly alertas = signal<AlertaInterna[]>([]);
   readonly cargando = signal(false);
@@ -52,7 +56,6 @@ export class BandejaAlertasComponent implements OnInit {
   readonly descripcionAccion = signal('');
   readonly descripcionTocada = signal(false);
   readonly fechaHoraAccion = signal('');
-  readonly registroAccionesDisponible = false;
   readonly consultaHistorial = (alertaId: number): Promise<unknown> =>
     this.alertasService.obtenerHistorial(alertaId);
   readonly revisionHistorial = signal(0);
@@ -66,14 +69,11 @@ export class BandejaAlertasComponent implements OnInit {
     () => this.descripcionTocada() && !this.descripcionAccion().trim()
   );
 
-  readonly formularioAccionValido = computed(
-    () =>
-      Boolean(
-        this.tipoAccion().trim() &&
-          this.descripcionAccion().trim() &&
-          this.fechaHoraAccion().trim()
-      )
-  );
+  readonly formularioAccionValido = computed(() => {
+    const descripcion = this.descripcionAccion().trim();
+    return this.tiposAccion.includes(this.tipoAccion()) && descripcion.length > 0 &&
+      descripcion.length <= 2000 && normalizarFechaHoraCivil(this.fechaHoraAccion()) !== null;
+  });
 
   readonly emitidasCount = computed(() =>
     this.alertas().filter((a) => this.codigoEstado(a) === 'EMITIDA').length
@@ -98,7 +98,10 @@ export class BandejaAlertasComponent implements OnInit {
 
   ngOnInit(): void {
     void this.cargarBandeja();
-    this.destroyRef.onDestroy(() => { this.recargaPendiente = false; });
+    this.destroyRef.onDestroy(() => {
+      this.destruida = true;
+      this.recargaPendiente = false;
+    });
     this.avisos.actualizarBandeja.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (this.cargando()) this.recargaPendiente = true;
       else void this.cargarBandeja();
@@ -139,7 +142,9 @@ export class BandejaAlertasComponent implements OnInit {
   }
 
   abrirRegistroAccion(): void {
-    if (!this.puedeGestionar()) return;
+    const alerta = this.alertaSeleccionada();
+    if (!this.puedeGestionar() || this.procesando() || !alerta || this.codigoEstado(alerta) !== 'EN_ATENCION') return;
+    this.errorAccion.set(null);
     this.modoRegistrarAccion.set(true);
     this.tipoAccion.set('Verificación en el lugar');
     this.descripcionAccion.set('');
@@ -149,6 +154,8 @@ export class BandejaAlertasComponent implements OnInit {
   }
 
   cerrarRegistroAccion(): void {
+    if (this.procesando()) return;
+    this.errorAccion.set(null);
     this.modoRegistrarAccion.set(false);
     this.bannerAccionExito.set(null);
   }
@@ -162,10 +169,54 @@ export class BandejaAlertasComponent implements OnInit {
     this.descripcionTocada.set(true);
   }
 
-  guardarAccion(): void {
+  async guardarAccion(): Promise<void> {
+    const alerta = this.alertaSeleccionada();
+    if (!this.puedeGestionar() || this.procesando() || !this.modoRegistrarAccion() ||
+        !alerta || this.codigoEstado(alerta) !== 'EN_ATENCION') return;
+
     this.descripcionTocada.set(true);
+    const fechaAccion = normalizarFechaHoraCivil(this.fechaHoraAccion());
+    if (!fechaAccion || !this.formularioAccionValido()) {
+      this.errorAccion.set('Revisa el tipo, la descripción y la fecha de la acción.');
+      return;
+    }
+
+    this.procesando.set(true);
+    this.errorAccion.set(null);
     this.bannerAccionExito.set(null);
-    this.errorAccion.set('El registro de acciones todavía no está disponible. Los datos no se han guardado.');
+    const sigueEnFormulario = () => !this.destruida && this.modoRegistrarAccion() &&
+      this.alertaSeleccionada()?.id === alerta.id;
+
+    try {
+      const registro = await this.alertasService.registrarAccion(alerta.id, {
+        tipo: this.tipoAccion(), descripcion: this.descripcionAccion().trim(), fechaAccion,
+      });
+      if (!sigueEnFormulario()) return;
+      if (!idAlertaValido(registro?.id) || registro?.alerta?.id !== alerta.id) {
+        this.errorAccion.set('No se pudo confirmar el guardado. Revisa el historial antes de reintentar.');
+        return;
+      }
+
+      this.descripcionAccion.set('');
+      this.descripcionTocada.set(false);
+      this.fechaHoraAccion.set(this.ahoraLimaInput());
+      this.bannerAccionExito.set(`Acción #${registro.id} registrada.`);
+      await this.historial()?.actualizarTrasRegistro(registro);
+    } catch (error) {
+      if (!sigueEnFormulario()) return;
+      const estado = error instanceof HttpErrorResponse ? error.status : 0;
+      if (estado === 409) {
+        this.errorAccion.set('La alerta ya no está en atención. Vuelve al detalle y actualiza la bandeja.');
+      } else if (estado === 401 || estado === 403) {
+        this.errorAccion.set('Tu sesión no tiene permiso para registrar acciones. Verifica tu cuenta de Portería.');
+      } else if (estado === 400) {
+        this.errorAccion.set('Revisa el tipo, la descripción y la fecha de la acción.');
+      } else {
+        this.errorAccion.set('No se pudo confirmar el guardado. Revisa el historial antes de reintentar.');
+      }
+    } finally {
+      this.procesando.set(false);
+    }
   }
 
   codigoFormateado(alerta: AlertaInterna): string { return `#${alerta.id}`; }

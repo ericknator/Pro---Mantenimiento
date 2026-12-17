@@ -396,7 +396,11 @@
 
       <section class="card-box card-box--form">
         <span class="card-eyebrow">REGISTRAR ACCIÓN REALIZADA</span>
-        <p class="accion-sub">Describe lo que hiciste durante la atención. El registro aún no está habilitado; los datos de este formulario no se guardan.</p>
+        <p class="accion-sub">Describe lo que hiciste durante la atención. La acción se agrega al historial y la alerta conserva su estado.</p>
+
+        @if (errorAccion()) {
+          <p class="accion-error" role="alert">{{ errorAccion() }}</p>
+        }
 
         <form (ngSubmit)="guardarAccion()" novalidate>
           <div class="accion-field">
@@ -406,6 +410,7 @@
             <select
               id="tipoAccionSelect"
               name="tipoAccion"
+              [disabled]="procesando()"
               class="accion-input"
               [ngModel]="tipoAccion()"
               (ngModelChange)="tipoAccion.set($event)"
@@ -424,7 +429,9 @@
             <textarea
               id="descAccionInput"
               name="descripcionAccion"
+              [disabled]="procesando()"
               rows="4"
+              maxlength="2000"
               class="accion-input accion-input--textarea"
               [class.accion-input--error]="descripcionInvalida()"
               [ngModel]="descripcionAccion()"
@@ -442,11 +449,12 @@
           <div class="accion-row-2">
             <div class="accion-field">
               <label class="accion-label" for="fechaAccionInput">
-                Fecha y hora de la acción <span>*</span>
+                Fecha y hora de la acción (Lima) <span>*</span>
               </label>
               <input
                 id="fechaAccionInput"
                 name="fechaHoraAccion"
+                [disabled]="procesando()"
                 type="datetime-local"
                 class="accion-input"
                 [ngModel]="fechaHoraAccion()"
@@ -471,12 +479,12 @@
           <button
             type="submit"
             class="btn-emitir"
-            [disabled]="!formularioAccionValido() || !registroAccionesDisponible"
+            [disabled]="procesando() || !formularioAccionValido()"
           >
-            <span>REGISTRO PENDIENTE DE HABILITAR</span>
+            <span>{{ procesando() ? 'Guardando acción…' : 'Guardar acción' }}</span>
           </button>
 
-          <button type="button" class="btn-cancelar" (click)="cerrarRegistroAccion()">
+          <button type="button" class="btn-cancelar" [disabled]="procesando()" (click)="cerrarRegistroAccion()">
             Volver al detalle de la alerta
           </button>
         </form>

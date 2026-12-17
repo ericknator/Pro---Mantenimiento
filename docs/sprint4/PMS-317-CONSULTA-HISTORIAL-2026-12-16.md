@@ -47,3 +47,13 @@ Para cerrar la integración completa se requiere comprobar el registro de una ac
 HU-ALT-06/PMS-28 → PMS-317 (conexión frontend) → servicio de alertas, adaptador y componente de historial → pruebas anteriores. PMS-318 conserva la validación integral. La preparación original queda en `PMS-317-historial-actuaciones.md`, identificada con su fecha.
 
 Anexo A: ChatGPT/Codex, Sprint 4, revisión del contrato del repositorio, implementación asistida de la consulta, adaptación del origen nulo, pruebas frontend y documentación. Las validaciones ejecutadas son las indicadas arriba; la revisión y demostración autenticada del equipo no se dan por realizadas en este registro. No se modifican backend, base de datos, dependencias declaradas ni configuración de producción.
+
+## Registro independiente de acciones
+
+El formulario de Portería usa `POST /alerta-interna/{id}/acciones` con `tipo`, `descripcion` y `fechaAccion` como fecha y hora de Lima. El servidor toma el responsable de la sesión, exige descripción y devuelve el ID de la actuación con HTTP 201. Solo Portería puede registrar una acción mientras la alerta está en atención.
+
+Se reutiliza `actuacion_alerta_interna`. El registro conserva el mismo estado de origen y destino y guarda el tipo junto a la descripción en la observación. La alerta mantiene su estado. El guardado y las transiciones usan un bloqueo de la misma alerta para comprobar el estado vigente dentro de la transacción. La pantalla vuelve a consultar el historial y verifica que incluya el ID confirmado.
+
+La compilación de producción y 106 pruebas automatizadas pasaron. Las pruebas de HTTP y Angular usan datos controlados y comprueban el rechazo de una descripción vacía, los permisos, el rechazo de alertas atendidas y la recuperación de la misma actuación. El caso con una sesión de Portería y la base de producción corresponde a la validación de PMS-318.
+
+Anexo A. ChatGPT/Codex asistió con la integración, la redacción y las comprobaciones automatizadas. Las pruebas controladas no equivalen a una aceptación del equipo en producción.
