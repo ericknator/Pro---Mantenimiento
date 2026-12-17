@@ -63,6 +63,9 @@ export interface UnidadResidenteItem {
   etiqueta: string;
 }
 
+export type VisitaConsultaAdmin = Pick<VisitaApi,
+  'id' | 'codigo' | 'nombreVisitante' | 'vigenteDesde' | 'vigenteHasta' | 'unidad' | 'tipoVisita' | 'estadoVisita'>;
+
 interface UsuarioUnidadApi {
   id: number;
   activo?: boolean | null;
@@ -119,6 +122,22 @@ export class VisitasService {
       this.http.get<VisitaApi[]>(`${this.apiBaseUrl}/visita/mis-visitas`, { headers })
     );
     return respuesta ?? [];
+  }
+
+  async obtenerVisitasAdministracion(): Promise<VisitaConsultaAdmin[]> {
+    if (this.authService.usuario()?.rol !== 'administrador') {
+      throw new HttpErrorResponse({ status: 403 });
+    }
+    const headers = await this.obtenerHeaders();
+    const respuesta = await firstValueFrom(
+      this.http.get<VisitaApi[]>(`${this.apiBaseUrl}/visita`, { headers })
+    );
+    if (!Array.isArray(respuesta)) {
+      throw new Error('La consulta de visitas devolvió una respuesta inválida.');
+    }
+    return respuesta.map(({ id, codigo, nombreVisitante, vigenteDesde, vigenteHasta, unidad, tipoVisita, estadoVisita }) => ({
+      id, codigo, nombreVisitante, vigenteDesde, vigenteHasta, unidad, tipoVisita, estadoVisita,
+    }));
   }
 
   async obtenerVisitaPorId(id: number): Promise<VisitaApi> {
@@ -200,7 +219,8 @@ export class VisitasService {
     );
   }
 
-  clasificarEstado(visita: VisitaApi, fechaActual = this.ahoraLimaIso()): EstadoVisualVisita {
+  clasificarEstado(visita: Pick<VisitaApi, 'id' | 'estadoVisita' | 'vigenteDesde' | 'vigenteHasta'>,
+    fechaActual = this.ahoraLimaIso()): EstadoVisualVisita {
     if (!Number.isSafeInteger(visita.id) || visita.id <= 0 || visita.estadoVisita?.activo === false) {
       return 'SIN_VERIFICAR';
     }

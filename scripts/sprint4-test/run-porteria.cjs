@@ -20,6 +20,7 @@ try {
     angularCompilerOptions: { strictTemplates: true },
     files: [
       join(frontend, 'src/app/features/seguridad/visitas/validar-visita.component.ts'),
+      join(frontend, 'src/app/features/administrador/visitas/visitas-admin.component.ts'),
       join(frontend, 'src/app/core/data/navigation.data.ts'),
     ], include: [], exclude: [],
   }));

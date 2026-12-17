@@ -1,0 +1,29 @@
+:host { display: block; color: #182638; }
+
+.visitas { max-width: 1120px; margin: 0 auto; }
+.encabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+h1 { margin: 0; font-size: clamp(1.55rem, 4vw, 2.2rem); letter-spacing: -.025em; }
+.encabezado p { margin: .35rem 0 0; color: #344459; }
+button { background: #2054b8; color: #fff; cursor: pointer; border: 0; border-radius: .8rem; padding: .65rem 1rem; min-height: 44px; font: inherit; font-weight: 650; }
+button:disabled { opacity: .65; cursor: wait; }
+
+.panel { background: #fff; border: 1px solid #dce5f0; border-radius: 1rem; overflow: hidden; }
+.filtros { display: flex; flex-wrap: wrap; gap: .85rem; padding: 1rem; border-bottom: 1px solid #e3eaf2; }
+label { flex: 1 1 12rem; min-width: 0; display: grid; gap: .3rem; font-size: .9rem; font-weight: 650; }
+label:first-child { flex-grow: 2; }
+input, select { min-width: 0; width: 100%; box-sizing: border-box; min-height: 44px; padding: .55rem .75rem; border: 1px solid #b8c7d6; border-radius: .65rem; background: #fff; color: inherit; font: inherit; font-weight: 400; }
+.total, .mensaje { margin: 0; padding: .85rem 1rem; color: #344459; }
+.error { color: #a22525; }
+
+.tabla { overflow-x: auto; }
+table { min-width: 34rem; width: 100%; border-collapse: collapse; text-align: left; font-size: .92rem; }
+th { background: #f0f5fa; color: #344459; font-size: .84rem; }
+td, th { padding: .75rem 1rem; border-bottom: 1px solid #e3eaf2; }
+tbody tr:last-child td { border-bottom: 0; }
+small { display: block; color: #53647a; margin-top: .2rem; }
+.estado { display: inline-block; white-space: nowrap; padding: .28rem .6rem; border-radius: 999px; background: #edf1f6; color: #344459; font-size: .8rem; font-weight: 650; }
+.estado[data-estado='VIGENTE'], .estado[data-estado='EN_EDIFICIO'] { background: #e0f5eb; color: #126145; }
+.estado[data-estado='PROGRAMADA'] { background: #e9f0ff; color: #234c9b; }
+.estado[data-estado='VENCIDA'], .estado[data-estado='REVOCADA'], .estado[data-estado='CANCELADA'] { background: #fff0e8; color: #893917; }
+:where(button, input, select, .tabla):focus-visible { outline: 2px solid #2054b8; outline-offset: 2px; }
+.tabla:focus-visible { outline-offset: -2px; }

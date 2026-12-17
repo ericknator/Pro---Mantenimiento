@@ -26,6 +26,7 @@ const { adaptarResultadoAcceso } = load('shared/visitas/adaptadores-porteria');
 const { ResultadoAccesoComponent } = load('shared/visitas/resultado-acceso.component');
 const { resolverNavegacionPorRol, NAV_ITEMS } = load('core/data/navigation.data');
 const { API_BASE_URL } = load('core/config/api.config');
+const { VisitasAdminComponent } = load('features/administrador/visitas/visitas-admin.component');
 const { MovimientoVisitaComponent } = load('features/seguridad/visitas/movimiento-visita.component');
 const { eventoDeVisita, ingresosActivos, observacionMovimiento } = load('shared/visitas/movimientos-porteria');
 const disposables = [];
@@ -39,6 +40,42 @@ const respuesta = (cambios = {}) => ({ autorizado: true, resultado: 'PERMITIDO',
   vigenteDesde: '2026-12-11T14:00:00', vigenteHasta: '2026-12-11T14:30:00', ...cambios });
 const visita = (id = 7, documentoVisitante = '01234567') => ({ id, codigo: `VIS-FIXTURE-${id}`, documentoVisitante,
   nombreVisitante: 'Visitante controlado', vigenteDesde: '2026-12-11T14:00:00', vigenteHasta: '2026-12-11T14:30:00' });
+
+test('Administración consulta visitas con su sesión y distingue el ingreso activo de la visita finalizada', async () => {
+  const llamadas = [];
+  const rows = ['INGRESADA', 'FINALIZADA', 'PREAUTORIZADA'].map((codigo, i) => ({
+    ...visita(i + 1), codigoAcceso: 'CODIGO-DE-PRUEBA', nombreVisitante: 'Álvaro',
+    estadoVisita: { codigo }, unidad: { id: 4, numero: '301' },
+  }));
+  let rol = 'seguridad';
+  let respuestaApi = of(rows);
+  const injector = createEnvironmentInjector([
+    VisitasService,
+    { provide: AuthService, useValue: { usuario: () => ({ rol }) } },
+    { provide: HttpClient, useValue: { get: (...args) => { llamadas.push(args); return respuestaApi; } } },
+  ]);
+  disposables.push(() => injector.destroy());
+  const s = injector.get(VisitasService);
+  await assert.rejects(s.obtenerVisitasAdministracion(), { status: 403 });
+  assert.equal(llamadas.length, 0);
+  rol = 'administrador';
+  s.ahoraLimaIso = () => '2026-12-12T13:00:00';
+  const c = runInInjectionContext(injector, () => new VisitasAdminComponent());
+  await c.cargar();
+  assert.equal(llamadas.length, 1);
+  assert.equal(llamadas[0][0], `${API_BASE_URL}/visita`);
+  assert.equal(llamadas[0][1].headers.get('Authorization'), 'Bearer token-de-prueba');
+  assert.deepEqual(c.visibles().map(v => v.etiqueta), ['Vencida', 'Finalizada', 'En el edificio']);
+  assert.doesNotMatch(JSON.stringify(c.visibles()), /CODIGO-DE-PRUEBA|01234567/);
+  c.busqueda.set('alvaro');
+  c.filtroEstado.set('EN_EDIFICIO');
+  assert.deepEqual(c.visibles().map(v => v.id), [1]);
+  respuestaApi = throwError(() => new HttpErrorResponse({ status: 403 }));
+  await c.cargar();
+  assert.deepEqual(c.visibles(), []);
+  assert.match(c.error(), /autorización/);
+});
+
 function servicio(opciones = {}) {
   const llamadas = [];
   const sesion = { inicializacion: Promise.resolve(), autenticado: () => true, usuario: () => ({ rol: 'seguridad' }), ...opciones.sesion };

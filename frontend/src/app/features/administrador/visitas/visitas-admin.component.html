@@ -1,0 +1,56 @@
+<section class="visitas" aria-labelledby="titulo-visitas">
+  <header class="encabezado">
+    <div>
+      <h1 id="titulo-visitas">Visitas del condominio</h1>
+      <p>Consulta las autorizaciones y el estado de cada visita. Portería gestiona el acceso.</p>
+    </div>
+    <button type="button" (click)="cargar()" [disabled]="cargando()">Actualizar</button>
+  </header>
+
+  <div class="panel" [attr.aria-busy]="cargando()">
+    <div class="filtros">
+      <label>
+        Buscar visita
+        <input #consulta type="search" placeholder="Visitante, unidad o referencia" [value]="busqueda()"
+          (input)="busqueda.set(consulta.value)" />
+      </label>
+      <label>
+        Estado
+        <select #estadoSeleccionado [value]="filtroEstado()" (change)="filtroEstado.set(estadoSeleccionado.value)">
+          <option value="">Todos los estados</option>
+          @for (estado of estados; track estado[0]) {
+            <option [value]="estado[0]">{{ estado[1] }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    @if (cargando()) {
+      <p class="mensaje" role="status">Consultando visitas…</p>
+    } @else if (error()) {
+      <p class="mensaje error" role="alert">{{ error() }} Usa Actualizar para volver a consultar.</p>
+    } @else if (!visibles().length) {
+      <p class="mensaje" role="status">{{ busqueda().trim() || filtroEstado()
+        ? 'No hay visitas que coincidan con la búsqueda.' : 'Aún no hay visitas registradas.' }}</p>
+    } @else {
+      <p class="total" role="status">{{ visibles().length }} {{ visibles().length === 1 ? 'visita' : 'visitas' }}</p>
+      <div class="tabla" tabindex="0" role="region" aria-label="Resultados de visitas">
+        <table>
+          <thead><tr>
+            <th scope="col">Visitante</th><th scope="col">Unidad</th><th scope="col">Vigencia · Lima</th><th scope="col">Estado</th>
+          </tr></thead>
+          <tbody>
+            @for (visita of visibles(); track visita.id) {
+              <tr>
+                <td><strong>{{ visita.visitante }}</strong><small>{{ visita.referencia }} · {{ visita.tipo }}</small></td>
+                <td>{{ visita.unidad }}</td>
+                <td><span>{{ visita.desde }}</span><small>hasta {{ visita.hasta }}</small></td>
+                <td><span class="estado" [attr.data-estado]="visita.estado">{{ visita.etiqueta }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</section>
