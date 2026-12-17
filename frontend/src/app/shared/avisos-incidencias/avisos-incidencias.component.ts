@@ -16,6 +16,7 @@ interface AvisoIncidencia extends EstadoParaAviso { clave: number; }
 })
 export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) perfilId = '';
+  @Input({ required: true }) perfilRol: 'administrador' | 'seguridad' = 'administrador';
   private readonly sesion = inject(AuthService);
   private readonly servicio = inject(AvisosIncidenciasService);
   private readonly documento = inject(DOCUMENT);
@@ -58,7 +59,7 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
 
   private sesionValida(): boolean {
     const perfil = this.sesion.usuario();
-    return /^[1-9]\d*$/.test(this.perfilId) && perfil?.rol === 'administrador' && perfil.id === this.perfilId;
+    return /^[1-9]\d*$/.test(this.perfilId) && perfil?.rol === this.perfilRol && perfil.id === this.perfilId;
   }
   private detener(): void {
     this.version++;
@@ -138,11 +139,14 @@ export class AvisosIncidenciasComponent implements OnChanges, OnDestroy {
     this.abriendo.set(aviso.clave);
     this.errorDetalle.set(null);
     try {
-      const detalle = await this.detalleAdmin.consultarDetalle(String(aviso.id));
-      if (version !== this.version || !this.sesionValida()) return;
-      this.detalleAdmin.incidencias.update(lista => lista.some(item => item.id === detalle.id)
-        ? lista.map(item => item.id === detalle.id ? detalle : item) : [...lista, detalle]);
-      await this.router.navigate(['/administrador/incidencias/detalle', aviso.id]);
+      if (this.perfilRol === 'administrador') {
+        const detalle = await this.detalleAdmin.consultarDetalle(String(aviso.id));
+        if (version !== this.version || !this.sesionValida()) return;
+        this.detalleAdmin.incidencias.update(lista => lista.some(item => item.id === detalle.id)
+          ? lista.map(item => item.id === detalle.id ? detalle : item) : [...lista, detalle]);
+      }
+      const ruta = this.perfilRol === 'seguridad' ? '/seguridad/incidencias/detalle' : '/administrador/incidencias/detalle';
+      await this.router.navigate([ruta, aviso.id]);
       if (version === this.version && this.sesionValida()) {
         this.cerrar(aviso.clave);
         if (this.verEstados()) this.interfaz.cerrar();
