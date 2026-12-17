@@ -194,3 +194,38 @@ test('Portería recupera el historial del servidor al confirmar recepción desde
   assert.deepEqual(consultas, [17, 17]); assert.ok(historial.textContent.includes('EMITIDA → RECIBIDA'));
   assert.ok(historial.textContent.includes('Portero Controlado')); assert.ok(!historial.textContent.includes('Alerta emitida'));
 });
+
+test('Portería registra una acción y vuelve a leerla en el historial con el mismo ID', async () => {
+  const alerta = alertaReal('EN_ATENCION');
+  const actuaciones = [];
+  const estado = { id: 3, codigo: 'EN_ATENCION' };
+  TestBed.configureTestingModule({ imports: [BandejaAlertasComponent], providers: [provideExperimentalZonelessChangeDetection(), provideRouter([]),
+    { provide: AuthService, useValue: { usuario: signal({ id: '4', rol: 'seguridad' }) } },
+    { provide: AlertasInternasService, useValue: {
+      obtenerBandeja: async () => [alerta],
+      obtenerHistorial: async () => [...actuaciones],
+      registrarAccion: async (id, datos) => {
+        const registro = { id: 19, alerta: { id }, actor: { id: 4, nombres: 'Portero Controlado' },
+          estadoAnterior: estado, estadoNuevo: estado, observacion: datos.descripcion, creadoEn: datos.fechaAccion };
+        actuaciones.push(registro);
+        return { id: registro.id, alerta: registro.alerta };
+      },
+    } }] });
+  await TestBed.compileComponents();
+  const fixture = TestBed.createComponent(BandejaAlertasComponent);
+  fixture.detectChanges(); await fixture.whenStable();
+  const componente = fixture.componentInstance;
+  componente.alertaSeleccionada.set(alerta); fixture.detectChanges();
+  fixture.nativeElement.querySelector('button.btn-emitir--accion').click(); fixture.detectChanges();
+  componente.descripcionAccion.set('Se verificó el área común.');
+  fixture.detectChanges(); await fixture.whenStable();
+  fixture.nativeElement.querySelector('button[type=submit]').click(); await fixture.whenStable(); fixture.detectChanges();
+  const historial = () => fixture.nativeElement.querySelector('app-historial-actuaciones').textContent;
+  assert.ok(fixture.nativeElement.textContent.includes('Acción #19 registrada.'));
+  assert.ok(historial().includes('Actuación registrada'));
+  assert.ok(historial().includes('Se verificó el área común.'));
+  assert.equal(componente.alertaSeleccionada().estado.codigo, 'EN_ATENCION');
+  componente.cerrarRegistroAccion(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+  assert.ok(historial().includes('Se verificó el área común.'));
+  assert.equal(actuaciones.length, 1);
+});

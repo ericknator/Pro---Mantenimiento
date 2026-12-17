@@ -25,6 +25,17 @@ export interface ActualizarEstadoAlerta {
     observacion?: string;
 }
 
+export interface RegistrarAccionAlerta {
+    tipo: string;
+    descripcion: string;
+    fechaAccion: string;
+}
+
+export interface AccionAlertaRegistrada {
+    id: number;
+    alerta: { id: number };
+}
+
 export interface AlertaInterna {
     id: number;
     residente?: { id: number; nombres?: string; apellidos?: string } | null;
@@ -59,6 +70,13 @@ export class AlertasInternasService {
         const headers = await this.obtenerCabeceras();
         return firstValueFrom(this.http.get<unknown>(
             `${this.apiUrl}/alerta-interna/${id}/historial`, { headers }
+        ));
+    }
+
+    async registrarAccion(id: number, datos: RegistrarAccionAlerta): Promise<AccionAlertaRegistrada> {
+        const headers = await this.obtenerCabeceras();
+        return firstValueFrom(this.http.post<AccionAlertaRegistrada>(
+            `${this.apiUrl}/alerta-interna/${id}/acciones`, datos, { headers }
         ));
     }
 

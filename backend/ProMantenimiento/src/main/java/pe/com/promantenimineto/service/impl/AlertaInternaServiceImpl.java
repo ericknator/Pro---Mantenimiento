@@ -214,7 +214,7 @@ public class AlertaInternaServiceImpl implements AlertaInternaService {
         }
 
         // Buscar la alerta.
-        AlertaInternaEntity alerta = repositorio.findById(id)
+        AlertaInternaEntity alerta = repositorio.buscarParaGestion(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "No se encontró la alerta interna."
@@ -296,7 +296,7 @@ public class AlertaInternaServiceImpl implements AlertaInternaService {
         }
 
         // 3. Buscar la alerta
-        AlertaInternaEntity alerta = repositorio.findById(id)
+        AlertaInternaEntity alerta = repositorio.buscarParaGestion(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "No se encontró la alerta."
@@ -355,6 +355,33 @@ public class AlertaInternaServiceImpl implements AlertaInternaService {
         return repositorio.save(alerta);
     }
     
+    @Override
+    public Long registrarAccion(Long id, String tipo, String descripcion, LocalDateTime fechaAccion) {
+        UsuarioPerfilEntity actor = obtenerUsuarioAutenticado();
+        if (actor.getRol() == null || !"PORTERIA_SEGURIDAD".equals(actor.getRol().getCodigo())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Solo el personal de portería puede registrar acciones.");
+        }
+
+        AlertaInternaEntity alerta = repositorio.buscarParaGestion(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró la alerta."));
+        EstadoAlertaInternaEntity estado = alerta.getEstado();
+        if (!"EN_ATENCION".equals(estado.getCodigo())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La alerta debe estar en atención.");
+        }
+
+        var accion = ActuacionAlertaInternaEntity.builder()
+                .alerta(alerta)
+                .actor(actor)
+                .estadoAnterior(estado)
+                .estadoNuevo(estado)
+                .observacion(tipo.trim() + ": " + descripcion.trim())
+                .creadoEn(fechaAccion)
+                .build();
+
+        return actuacionAlertaInternaRepositorio.save(accion).getId();
+    }
+
     @Override
     public List<ActuacionAlertaInternaEntity> obtenerHistorial(Long id) {
 
